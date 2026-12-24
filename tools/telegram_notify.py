@@ -280,7 +280,12 @@ def _worker() -> None:
                     if candles:
                         cfg = load_cfg()
                         tz = float(cfg.get("tz_offset_hours", 1))
-                        png = render_result_chart((ev or {}).get("pair",""), candles, (ev or {}).get("result",""), tz_offset_hours=tz)
+                        png = render_result_chart(
+                            (ev or {}).get("pair",""), candles, (ev or {}).get("result",""),
+                            tz_offset_hours=tz,
+                            direction=(ev or {}).get("direction",""),
+                            trade_start=int(float((ev or {}).get("trade_start") or 0)),
+                        )
                     else:
                         err = "no candles"
                 except Exception as e:
