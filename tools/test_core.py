@@ -22,8 +22,13 @@ from feeds.xcharts_live import XChartsLiveFeed, to_xcharts_symbol
 
 
 def make_cfg(tmp: str) -> dict:
-    with open(os.path.join(ROOT, "config.json"), encoding="utf-8") as f:
-        cfg = json.load(f)
+    cfg_path = os.path.join(ROOT, "config.json")
+    if os.path.exists(cfg_path):
+        with open(cfg_path, encoding="utf-8") as f:
+            cfg = json.load(f)
+    else:
+        cfg = {"market": "quotex-otc", "interval": "1m", "payout": 85, "expiry_seconds": 60,
+               "signal_offset_seconds": -30, "max_signals_per_4min": 1, "pairs": {}}
     cfg["data_dir"] = os.path.join(tmp, "candles")
     cfg["signal_log"] = os.path.join(tmp, "signals.csv")
     cfg["outcome_log"] = os.path.join(tmp, "outcomes.csv")

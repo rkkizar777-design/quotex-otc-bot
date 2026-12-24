@@ -1,0 +1,20 @@
+{
+  "pairs_file": "config/pairs.json",
+  "expiry_seconds": 60,
+  "default_payout": 85,
+  "min_payout": 80,
+  "edge_margin": 0.02,
+  "min_history": 30,
+  "model_lr": 0.02,
+  "model_l2": 0.001,
+  "warmup_updates": 400,
+  "guard_min_signals": 60,
+  "guard_window": 100,
+  "guard_margin": 0.0,
+  "probe_every_updates": 150,
+  "save_every_updates": 200,
+  "signal_log": "logs/signals.csv",
+  "outcome_log": "logs/outcomes.csv",
+  "weights_dir": "weights",
+  "data_dir": "data/candles"
+}
