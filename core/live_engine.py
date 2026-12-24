@@ -186,6 +186,24 @@ class PrecisionSignalEngine:
             # strict causality: at D=T-30 last completed bar closed at T-60
             if not hist or hist[-1].ts > target_start - 60:
                 continue
+            last = hist[-1]
+            rng = max(last.high - last.low, 1e-9)
+            body = abs(last.close - last.open)
+            body_ratio = body / rng
+            # no-trade on messy/unclear candles (doji/chop/chaos)
+            if body_ratio < 0.15:
+                continue
+            if len(hist) >= 20:
+                recent = hist[-20:]
+                avg_rng = sum((c.high-c.low) for c in recent) / len(recent)
+                if avg_rng <= 0:
+                    continue
+                # avoid abnormal spike/gap chaos
+                if rng > avg_rng * 3.5:
+                    continue
+                # avoid dead market
+                if rng < avg_rng * 0.25:
+                    continue
             d = strat.direction(BarArrays(hist), len(hist) - 1)
             if d == 0:
                 continue
