@@ -137,6 +137,7 @@ def main():
     def housekeeping_loop():
         last_ticks = -1
         stalled_since = 0
+        boot = time.time()
         while not stop.is_set():
             stop.wait(15)
             try:
@@ -154,6 +155,10 @@ def main():
                     feed_ref["stale"] = True
                     if feed_ref["obj"] is not None:
                         feed_ref["obj"].close()
+                # watchdog: if engine frozen too long, exit so host restarts us
+                if time.time() - boot > 180 and (time.time() - engine.last_update) > 300:
+                    print("[supervisor] engine frozen; exiting for restart", flush=True)
+                    os._exit(1)
                 engine.store.compact_old()
             except Exception as e:
                 log_crash("housekeeping", e)
