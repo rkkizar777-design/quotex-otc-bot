@@ -143,22 +143,27 @@ class TimeMemory:
                     cands.append(Strategy(cond, cond))
                 seen = set()
                 best = None
-                best_score = 0.005
+                best_score = 0.01
                 best_stats = None
+                mid = max(20, n // 2)
                 for cand in cands:
                     if cand.spec in seen:
                         continue
                     seen.add(cand.spec)
                     dirs = signal_dirs(cand, arrs)
-                    exp, wr, nsig = _score_rule(dirs, labels, 2, n, p)
-                    if nsig < 8 or wr <= 0.5 or exp <= 0:
+                    tr_exp, tr_wr, tr_n = _score_rule(dirs, labels, 2, mid, p)
+                    oos_exp, oos_wr, oos_n = _score_rule(dirs, labels, mid, n, p)
+                    # Both halves must beat the 85% payout breakeven (~54.05%)
+                    if tr_n < 4 or oos_n < 4 or tr_exp <= 0 or oos_exp <= 0:
+                        continue
+                    if tr_wr <= p + 0.02 or oos_wr <= p + 0.02:
                         continue
                     complexity = 0.003 * (1 + bool(cand.secondary) + bool(cand.filt))
-                    sc = exp * (nsig / (nsig + 20.0)) - complexity
+                    sc = 0.5 * (tr_exp + oos_exp) * (oos_n / (oos_n + 15.0)) - complexity
                     if sc > best_score:
                         best_score = sc
                         best = cand
-                        best_stats = (exp, wr, nsig)
+                        best_stats = (oos_exp, oos_wr, oos_n + tr_n)
                 if best is not None:
                     d = best.to_dict()
                     d["oos_win_rate"] = round(best_stats[1], 4)

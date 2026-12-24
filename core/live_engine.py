@@ -157,8 +157,20 @@ class PrecisionSignalEngine:
             for k, v in (rec.get("causes") or {}).items():
                 causes[k] = causes.get(k, 0) + int(v)
         top = sorted(causes.items(), key=lambda kv: kv[1], reverse=True)[:8]
+        now = int(time.time())
+        tlm = (self.time_memory.data.get("live_timing_memory", {}) or {})
+        active = []
+        for k, v in tlm.items():
+            until = int((v or {}).get("blocked_until", 0) or 0)
+            if until > now:
+                active.append({"combo": k, "minutes_left": max(1, (until - now) // 60),
+                               "losses": int((v or {}).get("losses", 0)),
+                               "streak": int((v or {}).get("streak", 0))})
+        active.sort(key=lambda x: x["minutes_left"], reverse=True)
+        tlessons = list(reversed((self.time_memory.data.get("timing_lessons", []) or [])[-8:]))
         return {"unique_setups": len(lessons), "repeated_losing_setups": repeat_keys,
-                "top_causes": [{"cause": k, "count": v} for k, v in top]}
+                "top_causes": [{"cause": k, "count": v} for k, v in top],
+                "active_blocks": active[:12], "timing_lessons": tlessons}
 
     def _write_status(self) -> None:
         self.last_update = int(time.time())
@@ -244,6 +256,102 @@ class PrecisionSignalEngine:
             return -1
         return 0
 
+    @staticmethod
+    def _tlm_entry(store: dict, key: str) -> dict:
+        return store.setdefault(key, {"wins": 0, "losses": 0, "streak": 0,
+                                      "last_loss": 0, "last_win": 0, "blocked_until": 0})
+
+    def _pair_cooldown(self, pair: str) -> bool:
+        """Stop trading a pair after back-to-back live losses (no revenge trading)."""
+        recent = [r for r in self.rows[-30:] if r.get("pair") == pair and r.get("result") in ("WIN", "LOSS")]
+        if len(recent) >= 2 and all(r.get("result") == "LOSS" for r in recent[-2:]):
+            return True
+        if len(recent) >= 3 and sum(1 for r in recent[-3:] if r.get("result") == "LOSS") >= 3:
+            return True
+        return False
+
+    def _timing_block(self, pair: str, direction: str, spec: str, hb: int,
+                      now_ts: int, rank: float = 1.0) -> Optional[str]:
+        """Return why this pair/direction/time setup is blocked by live loss memory."""
+        tlm = self.time_memory.data.setdefault("live_timing_memory", {})
+        be = 1.0 / (1.0 + self.payout / 100.0)
+        exact = self._tlm_entry(tlm, f"{pair}|{direction}|{spec}|{hb}")
+        pdh = self._tlm_entry(tlm, f"{pair}|{direction}|{hb}")
+        ph = self._tlm_entry(tlm, f"{pair}|{hb}")
+        glob = self._tlm_entry(tlm, "global")
+        # 1) Global bleeding stop: 3+ consecutive losses pause all signals briefly
+        if glob.get("blocked_until", 0) > now_ts:
+            return "global_loss_streak"
+        # 2) Pair + time block: 2+ consecutive losses in the same 4h window
+        if ph.get("blocked_until", 0) > now_ts:
+            return "pair_time_cooldown"
+        # 3) Pair + direction + time block: never repeat a losing direction in that window
+        if pdh.get("blocked_until", 0) > now_ts:
+            return "direction_time_cooldown"
+        if int(pdh.get("losses", 0)) >= 2 and int(pdh.get("losses", 0)) > int(pdh.get("wins", 0)):
+            if now_ts - int(pdh.get("last_loss", 0)) < 6 * 3600:
+                return "repeated_direction_time_loss"
+        # 4) Exact strategy + direction + time setup loss lessons
+        lesson = (self.time_memory.data.get("loss_lessons", {}) or {}).get(f"{pair}|{direction}|{spec}|{hb}")
+        if isinstance(lesson, dict):
+            lw = int(lesson.get("losses", 0)); ww = int(lesson.get("wins", 0))
+            last = int(lesson.get("last", 0))
+            if lw >= 2 and lw > ww and now_ts - last < 6 * 3600:
+                return "repeated_losing_setup"
+            if lw >= 1 and lw > ww and rank < 0.20 and now_ts - last < 2 * 3600:
+                return "weak_setup_after_loss"
+        # 5) Live pair performance below breakeven with enough samples
+        live = (self.time_memory.data.get("pair_stats", {}) or {}).get(pair, {})
+        live_n = int(live.get("wins", 0)) + int(live.get("losses", 0))
+        if live_n >= 12 and (int(live.get("wins", 0)) / live_n) < be:
+            return "pair_live_negative"
+        return None
+
+    def _record_timing_result(self, pair: str, direction: str, spec: str,
+                              hb: int, result: str, cause: str, end_ts: int) -> None:
+        """Update real-time timing/loss memory on every resolved signal."""
+        tlm = self.time_memory.data.setdefault("live_timing_memory", {})
+        won = result == "WIN"
+        for key in (f"{pair}|{direction}|{spec}|{hb}", f"{pair}|{direction}|{hb}",
+                    f"{pair}|{hb}", f"global|{hb}", "global"):
+            rec = self._tlm_entry(tlm, key)
+            if won:
+                rec["wins"] += 1
+                rec["streak"] = 0
+                rec["blocked_until"] = 0
+                rec["last_win"] = end_ts
+            else:
+                rec["losses"] += 1
+                rec["streak"] = int(rec.get("streak", 0)) + 1
+                rec["last_loss"] = end_ts
+                if key.startswith(f"{pair}|{direction}|"):
+                    rec["blocked_until"] = end_ts + (2 * 3600 if rec["streak"] == 1 else 6 * 3600)
+                elif key == f"{pair}|{hb}" and rec["streak"] >= 2:
+                    rec["blocked_until"] = end_ts + (2 * 3600 if rec["streak"] == 2 else 4 * 3600)
+                elif key == "global" and rec["streak"] >= 3:
+                    rec["blocked_until"] = end_ts + (20 * 60 if rec["streak"] < 5 else 60 * 60)
+        # Mirror time-aware keys into loss_lessons so dashboard/export show why timing failed
+        lessons = self.time_memory.data.setdefault("loss_lessons", {})
+        for key in (f"{pair}|{direction}|{spec}|{hb}", f"{pair}|{direction}|{hb}", f"{pair}|{hb}"):
+            rec = lessons.setdefault(key, {"losses": 0, "wins": 0, "last": 0, "causes": {}, "last_cause": ""})
+            if won:
+                rec["wins"] += 1
+            else:
+                rec["losses"] += 1
+                rec["last"] = end_ts
+                rec["last_cause"] = cause
+                cs = rec.setdefault("causes", {})
+                cs[cause] = int(cs.get(cause, 0)) + 1
+        if len(lessons) > 3000:
+            for k in list(lessons.keys())[:500]:
+                if lessons[k].get("losses", 0) <= lessons[k].get("wins", 0):
+                    lessons.pop(k, None)
+        tl = self.time_memory.data.setdefault("timing_lessons", [])
+        tl.append({"ts": end_ts, "pair": pair, "direction": direction,
+                   "hour_block": f"{hb*4:02d}:00-{(hb+1)*4:02d}:00 UTC",
+                   "strategy": spec, "result": result, "cause": cause})
+        self.time_memory.data["timing_lessons"] = tl[-60:]
+
     def evaluate_at(self, decision_ts: int, target_start: int) -> Optional[dict]:
         """Evaluate all 28 pair strategies at decision D for target candle [T, T+60)."""
         # Strict sequencing: never emit another signal while one is still running;
@@ -307,16 +415,11 @@ class PrecisionSignalEngine:
             # if 5m trend is opposite, need stronger proof
             if t5 == -d:
                 proof -= 1
-            # learn from past losses: avoid same losing setup
+            # learn from past losses: timing + exact setup memory blocks repeats
             direction = "UP" if d > 0 else "DOWN"
             loss_key = f"{pair}|{direction}|{strat.spec}|{hb}"
-            lesson = (self.time_memory.data.get('loss_lessons', {}) or {}).get(loss_key)
-            if lesson:
-                lw = int(lesson.get('losses',0)); ww = int(lesson.get('wins',0))
-                if lw >= 2 and lw > ww:
-                    continue
-                if lw >= 1 and lw > ww and rank < 0.15:
-                    continue
+            if self._timing_block(pair, direction, strat.spec, hb, decision_ts, rank):
+                continue
             # reversal setups need extra proof
             spec = (strat.spec or "").lower()
             is_reversal = any(k in spec for k in ("_rev", "engulf", "hammer", "streak", "bb_10_1.5_rev", "bb_10_2.0_rev", "bb_20_1.5_rev", "bb_20_2.0_rev"))
@@ -327,30 +430,23 @@ class PrecisionSignalEngine:
                 continue
             if (not is_reversal) and proof < 2:
                 continue
-            # avoid pairs that are currently performing badly live (after enough samples)
-            live = (self.time_memory.data.get("pair_stats", {}) or {}).get(pair, {})
-            live_n = int(live.get("wins", 0)) + int(live.get("losses", 0))
-            if live_n >= 20:
-                live_wr = live.get("wins", 0) / live_n
-                if live_wr < be:
-                    continue
-            # cooldown after recent losses on same pair (prevents revenge/reversal spam)
-            recent_pair = [r for r in self.rows[-30:] if r.get("pair")==pair and r.get("result") in ("WIN","LOSS")]
-            if len(recent_pair) >= 2 and all(r.get("result")=="LOSS" for r in recent_pair[-2:]):
+            if (not is_reversal) and proof < 2:
                 continue
-            if len(recent_pair) >= 3 and sum(1 for r in recent_pair[-3:] if r.get("result")=="LOSS") >= 3:
+            if self._pair_cooldown(pair):
                 continue
             if rank <= 0.01:
                 continue
             candidates.append((rank, pair, "UP" if d > 0 else "DOWN", strat, d))
         if not candidates:
-            # fallback: choose best available direction (no random), still avoiding known losers
+            # Fallback only from PROVEN strategies with full timing/loss blocks.
+            # No unproven momentum last-resort: that traded pure noise.
             fallback = []
-            lessons = self.time_memory.data.get('loss_lessons', {}) or {}
             for pair, default in self.strategies.items():
-                if not self.schedule.is_open(pair, decision_ts):
+                if not self.schedule.is_open(pair, decision_ts) or self._pair_cooldown(pair):
                     continue
                 strat = self.strategy_for(pair, decision_ts)
+                if strat.oos_signals < 15 or strat.oos_win_rate < (be + 0.02) or strat.oos_expectancy <= 0:
+                    continue
                 hist = self.store.history(pair)
                 if not hist or hist[-1].ts > target_start - 60:
                     continue
@@ -359,40 +455,25 @@ class PrecisionSignalEngine:
                     continue
                 direction = "UP" if d > 0 else "DOWN"
                 loss_key = f"{pair}|{direction}|{strat.spec}|{hb}"
-                lesson = lessons.get(loss_key)
-                lw = int(lesson.get('losses', 0)) if isinstance(lesson, dict) else 0
-                ww = int(lesson.get('wins', 0)) if isinstance(lesson, dict) else 0
-                if lw >= 2 and lw > ww:
-                    continue  # repeated exact loser: do not repeat the same mistake
-                pdir, pconf, pn = self.patterns.score(pair, hist, n=5)
                 rank = strat.score + 0.1 * self.time_memory.pair_edge(pair)
+                if self._timing_block(pair, direction, strat.spec, hb, decision_ts, rank):
+                    continue
+                pdir, pconf, pn = self.patterns.score(pair, hist, n=5)
+                t5 = self._trend_5m(hist)
+                if pn >= 8 and pdir == -d and pconf >= 0.12:
+                    continue
                 if pn >= 8 and pdir == d:
                     rank += min(0.08, pconf)
                 if pn >= 8 and pdir == -d:
                     rank -= 0.05
-                if lw >= 1 and lw > ww:
-                    rank -= 0.10
-                ctx_map[pair] = {"t5": self._trend_5m(hist), "pdir": pdir, "pn": pn,
-                                 "reversal": False, "proof": 0, "fallback": True,
+                if t5 == -d:
+                    rank -= 0.03
+                if rank <= 0.02:
+                    continue
+                ctx_map[pair] = {"t5": t5, "pdir": pdir, "pn": pn,
+                                 "reversal": False, "proof": 1, "fallback": True,
                                  "loss_key": loss_key}
                 fallback.append((rank, pair, direction, strat, d))
-            if not fallback:
-                # last resort: momentum from last closed candles
-                for pair, default in self.strategies.items():
-                    if not self.schedule.is_open(pair, decision_ts):
-                        continue
-                    hist = self.store.history(pair)
-                    if len(hist) < 5 or hist[-1].ts > target_start - 60:
-                        continue
-                    last = hist[-1]
-                    d = 1 if last.close >= last.open else -1
-                    strat = self.strategy_for(pair, decision_ts)
-                    direction = "UP" if d > 0 else "DOWN"
-                    ctx_map.setdefault(pair, {"t5": 0, "pdir": 0, "pn": 0,
-                                              "reversal": False, "proof": 0,
-                                              "fallback": True,
-                                              "loss_key": f"{pair}|{direction}|{strat.spec}|{hb}"})
-                    fallback.append((strat.score, pair, direction, strat, d))
             if not fallback:
                 return None
             fallback.sort(key=lambda x: x[0], reverse=True)
@@ -479,11 +560,12 @@ class PrecisionSignalEngine:
                     self.time_memory.record_live(p)
                 except Exception:
                     pass
-                # learn from loss: store exact setup + classified cause so we avoid repeating it
+                # learn from every result: exact setup, time window and cause (so repeats get blocked)
                 try:
                     ctx = self.pending_ctx or {}
+                    hb = slot_of(int(p["trade_start"]))[1]
                     loss_key = ctx.get("loss_key") or (
-                        f"{p['pair']}|{p['direction']}|{p.get('strategy','')}|{slot_of(int(p['trade_start']))[1]}"
+                        f"{p['pair']}|{p['direction']}|{p.get('strategy','')}|{hb}"
                     )
                     d_int = 1 if direct_up else -1
                     causes = []
@@ -499,20 +581,8 @@ class PrecisionSignalEngine:
                     if abs(float(candle.close) - float(candle.open)) / rng < 0.15:
                         causes.append("doji_result")
                     cause = "+".join(causes) if causes else "normal_market_noise"
-                    losses = self.time_memory.data.setdefault('loss_lessons', {})
-                    rec = losses.setdefault(loss_key, {'losses':0,'wins':0,'last':0,'causes':{},'last_cause':''})
-                    if result == 'LOSS':
-                        rec['losses'] += 1
-                        rec['last'] = int(p['trade_end'])
-                        rec['last_cause'] = cause
-                        cs = rec.setdefault('causes', {})
-                        cs[cause] = int(cs.get(cause, 0)) + 1
-                    else:
-                        rec['wins'] += 1
-                    if len(losses) > 3000:
-                        for k in list(losses.keys())[:500]:
-                            if losses[k].get('losses',0) <= losses[k].get('wins',0):
-                                losses.pop(k, None)
+                    self._record_timing_result(p["pair"], p["direction"], p.get("strategy", ""),
+                                               hb, result, cause, int(p["trade_end"]))
                     self.time_memory.save()
                 except Exception:
                     pass

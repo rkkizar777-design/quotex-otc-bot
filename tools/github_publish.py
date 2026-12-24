@@ -268,8 +268,12 @@ class GitHubStatusPublisher:
             r = requests.get(url, headers=self._headers(), params={"ref": self.branch}, timeout=20)
             if r.status_code != 200:
                 return False
-            b64 = r.json().get("content", "")
-            snap = json.loads(gzip.decompress(base64.b64decode(b64)).decode("utf-8"))
+            raw = base64.b64decode(r.json().get("content", ""))
+            # _put_file base64-encodes content before upload, so the file stores
+            # an ASCII base64 string of the gzip bytes; decode both layers safely.
+            if not raw.startswith(b"\x1f\x8b"):
+                raw = base64.b64decode(raw)
+            snap = json.loads(gzip.decompress(raw).decode("utf-8"))
             root = os.path.join(self.root, "data", "candles")
             os.makedirs(root, exist_ok=True)
             import csv

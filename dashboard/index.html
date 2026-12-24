@@ -365,10 +365,24 @@ async function load(){
       'doji_result':'result candle had almost no body',
       'normal_market_noise':'normal 1-minute market noise'
     };
-    pat += `<div style="margin-top:8px"><b>Mistake rule:</b> if a pair/direction/time starts losing again, the bot marks that setup and avoids repeating it.</div>`;
+    const prettyCause = (x)=>CAUSE_LABEL[x]||String(x||'').replace(/_/g,' ');
+    pat += `<div style="margin-top:8px"><b>Mistake rule:</b> when a setup loses, the bot saves the pair + direction + time window + reason and blocks that same mistake.</div>`;
     pat += `<div class="small"><b>Lessons saved:</b> ${mk.unique_setups||0} setups tracked, ${mk.repeated_losing_setups||0} repeated losing setups blocked.</div>`;
     if((mk.top_causes||[]).length){
-      pat += `<div class="small" style="margin-top:6px"><b>Why losses happened most:</b> ${mk.top_causes.slice(0,4).map(c=>CAUSE_LABEL[c.cause]||c.cause).join('; ')}.</div>`;
+      pat += `<div class="small" style="margin-top:6px"><b>Why losses happened most:</b> ${mk.top_causes.slice(0,4).map(c=>prettyCause(c.cause)).join('; ')}.</div>`;
+    }
+    if((mk.active_blocks||[]).length){
+      const b = mk.active_blocks.slice(0,5).map(x=>`${String(x.combo||'').replaceAll('|',' / ')} (${x.minutes_left}m left, losses ${x.losses})`).join('<br>');
+      pat += `<div class="small bad" style="margin-top:8px"><b>Blocked right now (learned from losses):</b><br>${b}</div>`;
+    } else {
+      pat += `<div class="small good" style="margin-top:8px"><b>No timing block active now.</b> If a pair/time/direction loses again, it gets blocked automatically.</div>`;
+    }
+    if((mk.timing_lessons||[]).length){
+      const tl = mk.timing_lessons.slice(0,5).map(x=>{
+        const col = x.result==='WIN'?'good':'bad';
+        return `<span class="${col}">${x.result}</span> ${pairName(x.pair)} ${x.direction} ${x.hour_block||''} — ${prettyCause(x.cause)}`;
+      }).join('<br>');
+      pat += `<div class="small" style="margin-top:8px"><b>Recent timing lessons:</b><br>${tl}</div>`;
     }
     document.getElementById('patternsBox').innerHTML = pat;
 

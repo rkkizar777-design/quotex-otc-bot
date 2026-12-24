@@ -433,6 +433,32 @@ class RegressionTests(unittest.TestCase):
         self.assertGreater(tm.data["coverage"]["pair_time_slots"], 0)
         self.assertTrue(tm.data.get("pair_slot_proofs"))
 
+    def test_repeat_loss_timing_block(self):
+        from core.live_engine import PrecisionSignalEngine
+        e = object.__new__(PrecisionSignalEngine)
+        e.payout = 85.0
+        e.rows = []
+        e.time_memory = type('TM', (), {'data': {}})()
+        now = 1_700_000_000
+        # one loss: blocks same pair+direction+time for cooldown window
+        e._record_timing_result('EURUSD_otc', 'DOWN', 's1', 5, 'LOSS', 'normal_market_noise', now)
+        self.assertTrue(e._timing_block('EURUSD_otc', 'DOWN', 's1', 5, now + 60, 0.2))
+        # opposite direction not blocked by that exact direction cooldown
+        self.assertIsNone(e._timing_block('EURUSD_otc', 'UP', 's1', 5, now + 60, 0.2))
+        # second loss makes repeated losing setup block persist by lesson memory
+        e._record_timing_result('EURUSD_otc', 'DOWN', 's1', 5, 'LOSS', 'against_5m_trend', now + 300)
+        self.assertIn(e._timing_block('EURUSD_otc', 'DOWN', 's1', 5, now + 3600, 0.2), ('pair_time_cooldown', 'direction_time_cooldown'))
+        lessons = e.time_memory.data['loss_lessons']
+        self.assertGreaterEqual(lessons['EURUSD_otc|DOWN|s1|5']['losses'], 2)
+        # global consecutive losses pause everything
+        e2 = object.__new__(PrecisionSignalEngine)
+        e2.payout = 85.0
+        e2.rows = []
+        e2.time_memory = type('TM', (), {'data': {}})()
+        for i in range(3):
+            e2._record_timing_result('A_otc', 'UP', 's', 1, 'LOSS', 'normal_market_noise', now + i)
+        self.assertEqual(e2._timing_block('B_otc', 'DOWN', 's2', 2, now + 10, 0.5), 'global_loss_streak')
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

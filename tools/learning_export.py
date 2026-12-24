@@ -31,7 +31,8 @@ SIGNAL_FIELDS = ("decision_ts", "trade_start", "trade_end", "pair", "direction",
                  "strategy", "score", "oos_win_rate", "open", "close", "result")
 READ_ME = (
     "CandleMind portable learning backup. weights=online adaptive brain; "
-    "time_memory=best/worst times, per-pair-per-time strategies, loss lessons; "
+    "time_memory=best/worst times, per-pair-per-time strategies, loss lessons, "
+    "live_timing_memory (active pair/direction/time cooldowns); "
     "patterns=4-5 candle fingerprint outcomes; strategies=per-pair walk-forward "
     "strategies; signal_history=all real WIN/LOSS signals; candles_gz_b64=gzip+base64 "
     "JSON of {pair: [[close_ts, open, high, low, close], ...]}; summary=human/AI-readable "
@@ -134,6 +135,9 @@ def _digest(bundle: dict) -> dict:
         "time_slots_learned": sum(len(v) for v in (tm.get("slot_strategies") or {}).values()),
         "pattern_fingerprints": sum(len(v) for v in pats.values()),
         "lesson_setups": len(lessons),
+        "timing_blocks": sum(1 for v in (tm.get("live_timing_memory") or {}).values()
+                             if isinstance(v, dict) and int(v.get("blocked_until", 0)) > 0),
+        "timing_lessons": (tm.get("timing_lessons") or [])[-20:],
         "top_loss_causes": sorted(causes.items(), key=lambda kv: -kv[1])[:10],
         "best_times": {k: v[:5] for k, v in (tm.get("best") or {}).items()},
         "worst_times": {k: v[:5] for k, v in (tm.get("worst") or {}).items()},
@@ -242,6 +246,28 @@ def restore_bundle(root: str = ROOT, bundle: dict | None = None,
         cur["causes"] = cs
         lessons[key] = cur
     merged["loss_lessons"] = lessons
+    # timing/loss cooldown memory: keep strongest evidence and latest block window
+    tlm = dict(loc_tm.get("live_timing_memory") or {})
+    for key, rec in (imp_tm.get("live_timing_memory") or {}).items():
+        if not isinstance(rec, dict):
+            continue
+        cur = dict(tlm.get(key) or {"wins": 0, "losses": 0, "streak": 0,
+                                   "last_loss": 0, "last_win": 0, "blocked_until": 0})
+        for f in ("wins", "losses", "streak", "last_loss", "last_win", "blocked_until"):
+            cur[f] = max(int(cur.get(f, 0)), int(rec.get(f, 0)))
+        tlm[key] = cur
+    merged["live_timing_memory"] = tlm
+    seen_tl = {(r.get("ts"), r.get("pair"), r.get("direction"), r.get("result"))
+               for r in (loc_tm.get("timing_lessons") or []) if isinstance(r, dict)}
+    tl = list(loc_tm.get("timing_lessons") or [])
+    for r in (imp_tm.get("timing_lessons") or []):
+        if not isinstance(r, dict):
+            continue
+        k = (r.get("ts"), r.get("pair"), r.get("direction"), r.get("result"))
+        if k not in seen_tl:
+            tl.append(r)
+            seen_tl.add(k)
+    merged["timing_lessons"] = sorted(tl, key=lambda x: int(x.get("ts", 0)))[-60:]
     seen_lr = {(str(r.get("ts")), r.get("pair"), r.get("direction"), r.get("strategy"))
                for r in (loc_tm.get("live_results") or []) if isinstance(r, dict)}
     lr = list(loc_tm.get("live_results") or [])
