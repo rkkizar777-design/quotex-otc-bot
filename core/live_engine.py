@@ -140,6 +140,7 @@ class PrecisionSignalEngine:
         }
 
     def _write_status(self) -> None:
+        self.last_update = int(time.time())
         state = self._status_dict()
         tmp = self.status_path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
