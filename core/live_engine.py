@@ -333,7 +333,21 @@ class PrecisionSignalEngine:
                 rank = strat.score + 0.1 * self.time_memory.pair_edge(pair)
                 if pn >= 8 and pdir == d:
                     rank += min(0.08, pconf)
+                if pn >= 8 and pdir == -d:
+                    rank -= 0.05
                 fallback.append((rank, pair, "UP" if d > 0 else "DOWN", strat, d))
+            if not fallback:
+                # last resort: momentum from last closed candles
+                for pair, default in self.strategies.items():
+                    if not self.schedule.is_open(pair, decision_ts):
+                        continue
+                    hist = self.store.history(pair)
+                    if len(hist) < 5 or hist[-1].ts > target_start - 60:
+                        continue
+                    last = hist[-1]
+                    d = 1 if last.close >= last.open else -1
+                    strat = self.strategy_for(pair, decision_ts)
+                    fallback.append((strat.score, pair, "UP" if d > 0 else "DOWN", strat, d))
             if not fallback:
                 return None
             fallback.sort(key=lambda x: x[0], reverse=True)
