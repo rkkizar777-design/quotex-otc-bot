@@ -86,9 +86,12 @@ def _bootstrap_history(engine: PrecisionSignalEngine) -> None:
             tick_log="",
         )
         feed.history_limit = 400
-        def _save(c): engine.store.append(c)
+        def _save(c):
+            engine.store.append(c)
+            engine.last_update = int(time.time())
         feed._bootstrap(_save)
         feed.close()
+        engine.last_update = int(time.time())
         print(f"[boot] history bootstrap done; candles stored={sum(len(h) for h in engine.store.iter_all())}", flush=True)
     except Exception as e:
         print(f"[boot] history bootstrap skipped: {type(e).__name__}: {e}", flush=True)
@@ -156,7 +159,7 @@ def main():
                     if feed_ref["obj"] is not None:
                         feed_ref["obj"].close()
                 # watchdog: if engine frozen too long, exit so host restarts us
-                if time.time() - boot > 180 and (time.time() - engine.last_update) > 300:
+                if time.time() - boot > 300 and (time.time() - engine.last_update) > 420:
                     print("[supervisor] engine frozen; exiting for restart", flush=True)
                     os._exit(1)
                 engine.store.compact_old()
