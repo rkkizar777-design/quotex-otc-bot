@@ -158,6 +158,45 @@ def main():
             except Exception as e:
                 log_crash("housekeeping", e)
 
+    def evolution_loop():
+        """Continuous background learning: replay history and evolve strategies."""
+        from core.strategy import optimize_pair, save_strategies
+        i = 0
+        while not stop.is_set():
+            stop.wait(60)  # check every minute
+            if stop.is_set():
+                return
+            try:
+                pairs = sorted(engine.strategies.keys())
+                if not pairs:
+                    continue
+                # evolve one pair per cycle
+                pair = pairs[i % len(pairs)]
+                i += 1
+                hist = engine.store.history(pair)
+                if len(hist) < 260:
+                    continue
+                best, top = optimize_pair(hist, payout=engine.payout)
+                old = engine.strategies.get(pair)
+                # accept if better or same but fresher
+                if old is None or best.score >= old.score - 0.01:
+                    engine.strategies[pair] = best
+                # persist full strategy set
+                out = {"market": "quotex-otc", "interval": "1m", "payout": engine.payout,
+                       "expiry_seconds": 60, "signal_offset_seconds": -30,
+                       "max_signals_per_4min": 1, "pairs": {}}
+                for p2, st in engine.strategies.items():
+                    out["pairs"][p2] = {"best": st.to_dict()}
+                save_strategies(os.path.join(ROOT, "config", "strategies.json"), out)
+                # rebuild time memory periodically
+                if i % max(1, len(pairs)) == 0:
+                    engine.time_memory.rebuild(engine.store, engine.strategies, optimize=True)
+                engine._write_status()
+                print(f"[evolve] {pair} -> {best.spec} oos={best.oos_win_rate:.3f} n={best.oos_signals} score={best.score:.3f}", flush=True)
+            except Exception as e:
+                log_crash("evolution", e)
+                stop.wait(30)
+
     def telegram_setup_loop():
         # If the user has not yet messaged the bot, keep checking getUpdates
         # until their chat is discovered; then confirm once and enable delivery.
@@ -177,6 +216,7 @@ def main():
     threading.Thread(target=scheduler_loop, daemon=True).start()
     threading.Thread(target=housekeeping_loop, daemon=True).start()
     threading.Thread(target=telegram_setup_loop, daemon=True).start()
+    threading.Thread(target=evolution_loop, daemon=True).start()
 
     try:
         while True:
