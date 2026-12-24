@@ -32,7 +32,7 @@ from .time_memory import TimeMemory, slot_of, slot_label
 
 SIGNAL_FIELDS = ("decision_ts", "trade_start", "trade_end", "pair", "direction",
                  "strategy", "score", "oos_win_rate", "open", "close", "result")
-MIN_SIGNAL_GAP = 240  # 4 minutes, max one signal
+MIN_SIGNAL_GAP = 180  # 3 minutes; only when a good signal is detected
 REBUILD_EVERY = 1800  # 30 minutes
 
 
@@ -185,8 +185,8 @@ class PrecisionSignalEngine:
             d = strat.direction(BarArrays(hist), len(hist) - 1)
             if d == 0:
                 continue
-            # strict edge gate: no random/weak signals
-            if strat.oos_signals < 25 or strat.oos_win_rate < (be + 0.05) or strat.oos_expectancy <= 0:
+            # balanced edge gate: quality + quantity
+            if strat.oos_signals < 20 or strat.oos_win_rate < (be + 0.03) or strat.oos_expectancy <= 0:
                 continue
             rank = strat.score + 0.15 * self.time_memory.pair_edge(pair)
             # avoid pairs that are currently performing badly live (after enough samples)
@@ -196,7 +196,7 @@ class PrecisionSignalEngine:
                 live_wr = live.get("wins", 0) / live_n
                 if live_wr < be:
                     continue
-            if rank <= 0.02:
+            if rank <= 0.01:
                 continue
             candidates.append((rank, pair, "UP" if d > 0 else "DOWN", strat, d))
         if not candidates:
@@ -204,7 +204,7 @@ class PrecisionSignalEngine:
         candidates.sort(key=lambda x: x[0], reverse=True)
         score, pair, direction, strat, d = candidates[0]
         # final confidence gate
-        if score < 0.10:
+        if score < 0.07:
             return None
         wd, hb, mo = slot_of(target_start)
         hist = self.store.history(pair)
