@@ -1,0 +1,4 @@
+{
+  "_comment": "Optional free OTCharts key (https://otcharts.com/quotex-api). Free tier: 5 Quotex OTC instruments, REST candles only. Copy to otcharts.local.json.",
+  "api_key": ""
+}

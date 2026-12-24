@@ -1,0 +1,10 @@
+config/*.local.json
+config/cookies.txt
+data/
+logs/
+weights/
+memory/
+status.json
+__pycache__/
+*.pyc
+.env

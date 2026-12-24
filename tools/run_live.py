@@ -1,0 +1,181 @@
+"""Crash-proof nonstop live runner for the 30s-before 1m OTC currency bot.
+
+Starts:
+  * XCharts live tick stream (28 currency pairs, continuous real-time candles)
+  * PrecisionSignalEngine (30s-before decision, 1m real WIN/LOSS, per-pair algo)
+  * AdaptiveWeights + TimeMemory (long-term learning, best/worst times with proof)
+  * Local live website at http://localhost:8765
+  * Optional minimal Supabase sync (1 tiny row / 4 min, never touches free limit)
+
+Supervisor restarts any failed component forever, logs crashes to logs/crash.log,
+and compacts old candle CSVs to gzip so years of 24/7 data stay small.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import threading
+import time
+import traceback
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from core.live_engine import PrecisionSignalEngine
+from feeds.xcharts_live import XChartsLiveFeed
+from tools.dashboard import start_dashboard, ROOT as DASH_ROOT
+from tools.supabase_minimal import MinimalSync
+from tools.github_publish import GitHubStatusPublisher
+from tools import telegram_notify
+
+PORT = int(os.environ.get("BOT_DASH_PORT", "8765"))
+CRASH_LOG = os.path.join(ROOT, "logs", "crash.log")
+restarts = {"feed": 0, "scheduler": 0, "dashboard": 0}
+engine_ref = {"obj": None}
+
+
+def log_crash(component: str, exc: BaseException) -> None:
+    restarts[component] = restarts.get(component, 0) + 1
+    os.makedirs(os.path.dirname(CRASH_LOG), exist_ok=True)
+    with open(CRASH_LOG, "a", encoding="utf-8") as f:
+        f.write(f"\n=== {time.strftime('%Y-%m-%d %H:%M:%S')} {component} restart #{restarts[component]} ===\n")
+        traceback.print_exception(type(exc), exc, exc.__traceback__, file=f)
+    try:
+        if os.path.getsize(CRASH_LOG) > 2_000_000:
+            with open(CRASH_LOG, "rb") as f:
+                tail = f.read()[-1_000_000:]
+            with open(CRASH_LOG, "wb") as f:
+                f.write(tail)
+    except OSError:
+        pass
+    print(f"[supervisor] {component} crashed ({type(exc).__name__}: {exc}); "
+          f"restart #{restarts[component]}", flush=True)
+
+
+def on_event(ev: dict) -> None:
+    ts = time.strftime("%H:%M:%S", time.gmtime())
+    eng = engine_ref["obj"]
+    stats = ({"wins": eng.wins, "losses": eng.signals - eng.wins,
+              "win_rate": (eng.wins / eng.signals) if eng.signals else 0.0}
+             if eng is not None else None)
+    if ev["type"] == "signal":
+        print(f"[SIGNAL {ts} UTC] {ev['pair']} {ev['direction']} | "
+              f"decision {ev['decision_ts']} -> trade {ev['trade_start']}..{ev['trade_end']} | "
+              f"{ev['strategy']}", flush=True)
+    elif ev["type"] == "result":
+        print(f"[RESULT {ts} UTC] {ev['pair']} {ev['direction']} {ev['result']} | "
+              f"open {ev['open']} close {ev['close']}", flush=True)
+    try:
+        telegram_notify.on_engine_event(ev, stats)
+    except Exception as e:
+        print(f"[telegram] notify error: {type(e).__name__}: {e}", flush=True)
+
+
+def main():
+    stop = threading.Event()
+    print("[boot] loading 28 per-pair strategies, long-term memory and adaptive weights…", flush=True)
+    engine = PrecisionSignalEngine(ROOT, on_event=on_event)
+    engine.sync = MinimalSync(ROOT)
+    engine.publisher = GitHubStatusPublisher(ROOT)
+    engine_ref["obj"] = engine
+    print(f"[boot] ready: {len(engine.strategies)} pairs, {engine.weights.updates} weight updates, "
+          f"{engine.time_memory.data['coverage'].get('pair_time_slots', 0)} time slots learned", flush=True)
+
+    srv, _ = start_dashboard(DASH_ROOT, PORT)
+    print(f"[web] live dashboard: http://localhost:{PORT}", flush=True)
+    feed_ref = {"stale": False, "obj": None}
+
+    def scheduler_loop():
+        while not stop.is_set():
+            try:
+                engine.scheduler(stop)
+            except Exception as e:
+                if stop.is_set():
+                    return
+                log_crash("scheduler", e)
+                stop.wait(3)
+
+    def housekeeping_loop():
+        last_ticks = -1
+        stalled_since = 0
+        while not stop.is_set():
+            stop.wait(15)
+            try:
+                if feed_ref["obj"] is not None:
+                    engine.set_ticks(feed_ref["obj"].ticks_seen)
+                engine._write_status()
+                t = engine.ticks
+                if t != last_ticks:
+                    last_ticks, stalled_since = t, 0
+                else:
+                    stalled_since += 15
+                if stalled_since >= 300:
+                    print("[supervisor] feed stalled 5 min; forcing reconnect", flush=True)
+                    stalled_since = 0
+                    feed_ref["stale"] = True
+                    if feed_ref["obj"] is not None:
+                        feed_ref["obj"].close()
+                engine.store.compact_old()
+            except Exception as e:
+                log_crash("housekeeping", e)
+
+    def telegram_setup_loop():
+        # If the user has not yet messaged the bot, keep checking getUpdates
+        # until their chat is discovered; then confirm once and enable delivery.
+        announced = False
+        while not stop.is_set():
+            if telegram_notify.is_configured():
+                if not announced:
+                    announced = True
+                    telegram_notify.send("✅ OTC signal bot connected. Every signal and its real 1m result will arrive here in order.", silent=True)
+                stop.wait(300)
+            else:
+                cid = telegram_notify.discover_chat()
+                if cid:
+                    continue
+                stop.wait(30)
+
+    threading.Thread(target=scheduler_loop, daemon=True).start()
+    threading.Thread(target=housekeeping_loop, daemon=True).start()
+    threading.Thread(target=telegram_setup_loop, daemon=True).start()
+
+    try:
+        while True:
+            feed = XChartsLiveFeed(
+                os.path.join(ROOT, "config", "xcharts.local.json"),
+                pairs=sorted(engine.strategies),
+                tick_log=os.path.join(ROOT, "logs", "ticks.csv"),
+            )
+            feed_ref["obj"] = feed
+            feed_ref["stale"] = False
+            try:
+                print(f"[live] connected: {len(feed.list_pairs())} currency pairs | "
+                      f"ticks={feed.ticks_seen} | mode={feed.mode}", flush=True)
+                while not stop.is_set() and not feed_ref["stale"]:
+                    feed.run(engine.on_candle)
+                    # feed.run returns only on close(); recreate immediately
+                    break
+            except Exception as e:
+                log_crash("feed", e)
+            feed.close()
+            engine.set_ticks(feed.ticks_seen)
+            if stop.is_set():
+                break
+            stop.wait(5)
+    except KeyboardInterrupt:
+        print("\n[stop] saving state…", flush=True)
+    finally:
+        stop.set()
+        try:
+            engine.weights.save(snapshot=True)
+            engine.time_memory.save()
+            engine._write_status()
+            srv.shutdown()
+        except Exception:
+            pass
+        print("[stop] clean shutdown.", flush=True)
+
+
+if __name__ == "__main__":
+    main()

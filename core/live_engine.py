@@ -1,0 +1,278 @@
+"""Precision 1m signal engine: signal at T-30s, trade [T, T+60), real WIN/LOSS.
+
+Per-pair logic:
+  Each currency pair uses its OWN best strategy selected by the all-combinations
+  1m TA search over max historical data, refined per time-of-day slot as memory
+  fills up (core/time_memory.py).
+
+Timing (strictly causal):
+  * Decision D = T - 30 where T is the next 1m candle START (epoch multiple of 60).
+  * Features use ONLY completed candles up to T-60 (last bar start T-120).
+  * Trade opens at T, closes at T+60; result from actual candle close vs open.
+  * Global cap: at most 1 signal every 240s (4 minutes). Never shuts off.
+
+Continuous learning:
+  * Adaptive weights (core/learner.py) update on EVERY resolved 1m candle.
+  * Time memory records best/worst hours, weekdays, months with proof.
+  * Periodic re-optimization from the append-only archive keeps strategies fresh.
+"""
+from __future__ import annotations
+
+import csv
+import json
+import os
+import threading
+import time
+from typing import Callable, Dict, List, Optional
+
+from .candles import Candle, CandleStore
+from .learner import AdaptiveWeights, features_at, train_from_history
+from .strategy import BarArrays, Strategy, load_strategies
+from .time_memory import TimeMemory, slot_of, slot_label
+
+SIGNAL_FIELDS = ("decision_ts", "trade_start", "trade_end", "pair", "direction",
+                 "strategy", "score", "oos_win_rate", "open", "close", "result")
+MIN_SIGNAL_GAP = 240  # 4 minutes, max one signal
+REBUILD_EVERY = 1800  # 30 minutes
+
+
+class PrecisionSignalEngine:
+    def __init__(self, root: str, on_event: Optional[Callable[[dict], None]] = None):
+        self.root = root
+        self.store = CandleStore(os.path.join(root, "data", "candles"))
+        self.strategies_path = os.path.join(root, "config", "strategies.json")
+        cfg = load_strategies(self.strategies_path)
+        self.payout = float(cfg.get("payout", 85))
+        self.strategies: Dict[str, Strategy] = {
+            p: Strategy.from_dict(d["best"]) for p, d in cfg.get("pairs", {}).items()
+        }
+        self.results_path = os.path.join(root, "logs", "live_signals.csv")
+        self.status_path = os.path.join(root, "status.json")
+        os.makedirs(os.path.dirname(self.results_path), exist_ok=True)
+        if not os.path.exists(self.results_path):
+            with open(self.results_path, "w", newline="", encoding="utf-8") as f:
+                csv.DictWriter(f, fieldnames=SIGNAL_FIELDS).writeheader()
+        self.on_event = on_event
+        self.pending: Optional[dict] = None
+        self.last_decision_ts = -10**9
+        self.rows: List[dict] = []
+        with open(self.results_path, newline="", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                self.rows.append(dict(r))
+        self.signals = sum(1 for r in self.rows if r.get("result") in ("WIN", "LOSS"))
+        self.wins = sum(1 for r in self.rows if r.get("result") == "WIN")
+        self.ticks = 0
+        self.closed_candles = 0
+        self.last_update = int(time.time())
+        self.started_at = int(time.time())
+        self.feed_name = "xcharts_live"
+        self.sync = None
+        self.publisher = None
+        self._last_rebuild = int(time.time())
+        self._lock = threading.Lock()
+
+        # Time-aware memory + proof ledger, and continuous adaptive weights
+        self.time_memory = TimeMemory(root, self.payout)
+        self.time_memory.rebuild(self.store, self.strategies, optimize=True)
+        self.weights = AdaptiveWeights(root)
+        if self.weights.updates == 0:
+            train_from_history(self.store, self.strategies, self.weights)
+
+    def set_ticks(self, n: int) -> None:
+        self.ticks = n
+
+    def _status_dict(self) -> dict:
+        resolved = [r for r in self.rows if r.get("result") in ("WIN", "LOSS")]
+        recent = list(reversed(resolved[-60:]))
+        wr = (self.wins / len(resolved)) if resolved else 0.0
+        payout = self.payout / 100.0
+        now = int(time.time())
+        current = {}
+        for p in sorted(self.strategies):
+            s = self.time_memory.strategy_for(p, now, self.strategies)
+            current[p] = s.to_dict()
+        return {
+            "running": True,
+            "started_at": self.started_at,
+            "now": now,
+            "feed": self.feed_name,
+            "pairs": sorted(self.strategies),
+            "strategies": {p: s.to_dict() for p, s in self.strategies.items()},
+            "active_strategies": current,
+            "ticks": self.ticks,
+            "closed_candles": self.closed_candles,
+            "candles_stored": sum(len(h) for h in self.store.iter_all()),
+            "signals_total": len(resolved),
+            "wins": self.wins,
+            "losses": len(resolved) - self.wins,
+            "win_rate": round(wr, 4),
+            "expectancy_per_stake": round(wr * payout - (1 - wr), 4),
+            "breakeven": round(1.0 / (1.0 + payout), 4),
+            "payout": self.payout,
+            "expiry_seconds": 60,
+            "signal_offset_seconds": -30,
+            "max_signal_gap_seconds": MIN_SIGNAL_GAP,
+            "pending": self.pending,
+            "recent": recent,
+            "learning": self.weights.summary(),
+            "memory": self.time_memory.summary(),
+            "supabase_status": (self.sync.status if self.sync else "disabled (local only)"),
+            "supabase_rows_written": (self.sync.rows_written if self.sync else 0),
+            "supabase_bytes_written": (self.sync.bytes_written if self.sync else 0),
+            "last_update": self.last_update,
+        }
+
+    def _write_status(self) -> None:
+        state = self._status_dict()
+        tmp = self.status_path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(state, f, separators=(",", ":"))
+        os.replace(tmp, self.status_path)
+        # public mirror for official hosted dashboard (no secrets)
+        try:
+            pub = self.status_path.replace("status.json", "status_public.json")
+            tmp2 = pub + ".tmp"
+            with open(tmp2, "w", encoding="utf-8") as f:
+                json.dump(state, f, separators=(",", ":"))
+            os.replace(tmp2, pub)
+        except Exception:
+            pass
+        if self.sync:
+            self.sync.sync({"signals_total": state["signals_total"],
+                            "wins": state["wins"], "win_rate": state["win_rate"],
+                            "ticks": state["ticks"], "candles_stored": state["candles_stored"],
+                            "learning_updates": state["learning"]["updates"],
+                            "last_signal": state["pending"] or (state["recent"][0] if state["recent"] else {})})
+        if self.publisher:
+            try:
+                self.publisher.publish(state)
+            except Exception:
+                pass
+
+    def _emit(self, kind: str, data: dict) -> None:
+        self.last_update = int(time.time())
+        with self._lock:
+            self._write_status()
+        if self.on_event:
+            try:
+                self.on_event({"type": kind, **data})
+            except Exception:
+                pass
+
+    @staticmethod
+    def next_decision(now: float) -> tuple[int, int]:
+        """Return (decision_epoch D, target_candle_start T) for the next D >= now."""
+        t = ((int(now) + 30 + 59) // 60) * 60
+        return t - 30, t
+
+    def strategy_for(self, pair: str, decision_ts: int) -> Strategy:
+        return self.time_memory.strategy_for(pair, decision_ts, self.strategies)
+
+    def evaluate_at(self, decision_ts: int, target_start: int) -> Optional[dict]:
+        """Evaluate all 28 pair strategies at decision D for target candle [T, T+60)."""
+        # Strict sequencing: never emit another signal while one is still running;
+        # its real WIN/LOSS result is emitted when that 1m candle closes.
+        if self.pending is not None or decision_ts - self.last_decision_ts < MIN_SIGNAL_GAP:
+            return None
+        candidates = []
+        for pair, default in self.strategies.items():
+            strat = self.strategy_for(pair, decision_ts)
+            hist = self.store.history(pair)
+            # strict causality: at D=T-30 last completed bar closed at T-60
+            if not hist or hist[-1].ts > target_start - 60:
+                continue
+            d = strat.direction(BarArrays(hist), len(hist) - 1)
+            if d != 0:
+                rank = strat.score + 0.15 * self.time_memory.pair_edge(pair)
+                candidates.append((rank, pair, "UP" if d > 0 else "DOWN", strat, d))
+        if not candidates:
+            return None
+        candidates.sort(key=lambda x: x[0], reverse=True)
+        score, pair, direction, strat, d = candidates[0]
+        wd, hb, mo = slot_of(target_start)
+        hist = self.store.history(pair)
+        x = features_at(hist, len(hist) - 1, 0, strat.oos_win_rate - 0.5)
+        signal = {
+            "decision_ts": decision_ts,
+            "trade_start": target_start,
+            "trade_end": target_start + 60,
+            "pair": pair,
+            "direction": direction,
+            "strategy": strat.spec,
+            "score": round(score, 4),
+            "oos_win_rate": round(strat.oos_win_rate, 4),
+            "open": "", "close": "", "result": "PENDING",
+        }
+        self.last_decision_ts = decision_ts
+        self.pending = signal
+        with open(self.results_path, "a", newline="", encoding="utf-8") as f:
+            csv.DictWriter(f, fieldnames=SIGNAL_FIELDS).writerow(signal)
+        self.rows.append(signal)
+        self._emit("signal", signal)
+        return signal
+
+    def _learn_candle(self, candle: Candle) -> None:
+        """One causal adaptive weight update on every completed 1m candle."""
+        try:
+            hist = self.store.history(candle.pair)
+            if len(hist) < 30:
+                return
+            strat = self.strategy_for(candle.pair, candle.ts)
+            i = len(hist) - 1
+            d = strat.direction(BarArrays(hist), i - 2)  # causal: never uses candle i
+            x = features_at(hist, i, d, strat.oos_win_rate - 0.5)
+            y = 1 if candle.close > candle.open else 0
+            self.weights.update(x, y, candle.pair)
+            if self.weights.updates % 200 == 0:
+                self.weights.save(snapshot=True)
+        except Exception:
+            pass  # learning must never break the live feed
+
+    def on_candle(self, candle: Candle) -> None:
+        """Receive a CLOSED candle; learn from it and resolve any pending signal at its real end."""
+        self.closed_candles += 1
+        self.store.append(candle)
+        self._learn_candle(candle)
+        now = int(time.time())
+        if now - self._last_rebuild >= REBUILD_EVERY:
+            self._last_rebuild = now
+            try:
+                self.time_memory.rebuild(self.store, self.strategies, optimize=True)
+                self.store.compact_old()
+            except Exception:
+                pass
+        p = self.pending
+        if p and p["pair"] == candle.pair and candle.ts == p["trade_end"]:
+            direct_up = p["direction"] == "UP"
+            won = (candle.close > candle.open) if direct_up else (candle.close < candle.open)
+            result = "WIN" if won else "LOSS"
+            p["open"] = candle.open
+            p["close"] = candle.close
+            p["result"] = result
+            tmp = self.results_path + ".tmp"
+            with open(tmp, "w", newline="", encoding="utf-8") as f:
+                w = csv.DictWriter(f, fieldnames=SIGNAL_FIELDS)
+                w.writeheader()
+                w.writerows(self.rows)
+            os.replace(tmp, self.results_path)
+            self.signals += 1
+            self.wins += int(won)
+            self.time_memory.record_live(p)
+            self.pending = None
+            self._emit("result", p)
+
+    def scheduler(self, stop: threading.Event, feed=None) -> None:
+        """Wakes precisely at each T-30 decision boundary, forever."""
+        while not stop.is_set():
+            d, t = self.next_decision(time.time())
+            wait = d - time.time()
+            if wait > 0:
+                stop.wait(wait)
+                continue
+            if feed is not None and hasattr(feed, "ticks_seen"):
+                self.set_ticks(feed.ticks_seen)
+            try:
+                self.evaluate_at(d, t)
+            except Exception as e:
+                print(f"[engine] decision error: {e}", flush=True)
+            stop.wait(0.25)

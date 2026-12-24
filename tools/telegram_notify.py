@@ -1,0 +1,244 @@
+"""Telegram real-time notifications for every signal and its real 1m result.
+
+Config lives ONLY in config/telegram.local.json (gitignored, never committed,
+never printed, never exposed on the dashboard). If no chat_id is configured yet,
+the module auto-discovers the most recent chat that messaged the bot via
+getUpdates and saves it locally.
+
+Any network/API failure is swallowed and logged so notifications can NEVER
+crash or slow down the nonstop signal engine.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import queue
+import threading
+import time
+
+import requests
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CFG_PATH = os.path.join(ROOT, "config", "telegram.local.json")
+LOG_PATH = os.path.join(ROOT, "logs", "telegram.log")
+API = "https://api.telegram.org"
+
+_lock = threading.Lock()
+_cfg: dict | None = None
+_seen: set[int] = set()
+_last_send = 0.0
+_q: "queue.Queue[tuple[str, dict | None]]" = queue.Queue(maxsize=500)
+_worker_started = False
+
+
+def _log(msg: str) -> None:
+    try:
+        os.makedirs(os.path.dirname(LOG_PATH), exist_ok=True)
+        with open(LOG_PATH, "a", encoding="utf-8") as f:
+            f.write(f"{dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%d %H:%M:%S')} {msg}\n")
+        if os.path.getsize(LOG_PATH) > 500_000:
+            with open(LOG_PATH, "rb") as f:
+                tail = f.read()[-250_000:]
+            with open(LOG_PATH, "wb") as f:
+                f.write(tail)
+    except OSError:
+        pass
+
+
+def load_cfg() -> dict:
+    global _cfg
+    if _cfg is not None:
+        return _cfg
+    try:
+        with open(CFG_PATH, encoding="utf-8") as f:
+            _cfg = json.load(f)
+    except (OSError, ValueError):
+        _cfg = {}
+    return _cfg
+
+
+def save_cfg(cfg: dict) -> None:
+    global _cfg
+    _cfg = cfg
+    os.makedirs(os.path.dirname(CFG_PATH), exist_ok=True)
+    tmp = CFG_PATH + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, indent=2)
+    os.replace(tmp, CFG_PATH)
+
+
+def _api(method: str, payload: dict | None = None, timeout: float = 10.0) -> dict | None:
+    cfg = load_cfg()
+    token = str(cfg.get("bot_token", "")).strip()
+    if not token or token.startswith("PASTE"):
+        return None
+    try:
+        r = requests.post(f"{API}/bot{token}/{method}", json=payload or {}, timeout=timeout)
+        d = r.json()
+        if not d.get("ok"):
+            _log(f"api {method} not ok: {d.get('description', '')[:120]}")
+            return None
+        return d
+    except Exception as e:
+        _log(f"api {method} error: {type(e).__name__}: {str(e)[:120]}")
+        return None
+
+
+def discover_chat() -> str:
+    """Find latest real chat that contacted the bot; persist locally."""
+    d = _api("getUpdates", {"limit": 100, "timeout": 0}, timeout=12)
+    if not d:
+        return ""
+    best = None
+    for u in d.get("result", []):
+        m = u.get("message") or u.get("channel_post") or u.get("edited_message") or {}
+        ch = m.get("chat") or {}
+        cid = ch.get("id")
+        if cid is None:
+            continue
+        # prefer private chats with a real user
+        priority = 0 if ch.get("type") == "private" else 1
+        cand = (priority, u.get("update_id", 0), str(cid), ch.get("type", ""))
+        if best is None or cand[:2] > best[:2]:
+            best = cand
+    if best:
+        cfg = load_cfg()
+        cfg["chat_id"] = best[2]
+        save_cfg(cfg)
+        _log(f"auto-discovered chat type={best[3]} updates={len(d.get('result', []))}")
+        return best[2]
+    return ""
+
+
+def send(text: str, silent: bool = False) -> bool:
+    """Send one message; never raises, never prints secrets."""
+    global _last_send
+    with _lock:
+        cfg = load_cfg()
+        if not cfg.get("enabled", True) or not cfg.get("bot_token"):
+            return False
+        chat_id = str(cfg.get("chat_id", "")).strip()
+        if not chat_id:
+            chat_id = discover_chat()
+            if not chat_id:
+                _log("no chat_id yet — send /start to the bot to enable delivery")
+                return False
+        ok = False
+        for attempt in range(3):
+            payload = {"chat_id": chat_id, "text": text, "parse_mode": "HTML",
+                       "disable_web_page_preview": True}
+            if silent:
+                payload["disable_notification"] = True
+            res = _api("sendMessage", payload, timeout=10)
+            if res is not None:
+                ok = True
+                _last_send = time.time()
+                break
+            time.sleep(0.6 * (attempt + 1))
+        if not ok:
+            _log("delivery failed after 3 attempts")
+        return ok
+
+
+def _symbol(pair: str) -> str:
+    """Internal EURUSD_otc -> Quotex chart label EURUSD-OTCq."""
+    p = str(pair or "").strip()
+    if p.endswith("_otc"):
+        return p[:-4] + "-OTCq"
+    return p
+
+
+def _clock(epoch: int | str) -> str:
+    try:
+        return dt.datetime.fromtimestamp(int(epoch), tz=dt.timezone.utc).strftime("%H:%M:%S")
+    except (ValueError, TypeError):
+        return str(epoch)
+
+
+def _header(ev: dict) -> list[str]:
+    direction = "🔼 CALL " if ev.get("direction") == "UP" else "🔽 PUT "
+    return [
+        f"💳 {_symbol(ev.get('pair', ''))}",
+        "🔥 M1",
+        f"⌛️ {_clock(ev.get('trade_start', ''))}",
+        direction,
+    ]
+
+
+def format_signal(ev: dict, stats: dict | None = None) -> str:
+    """Exact requested order: pair / M1 / entry time / direction."""
+    return "\n".join(_header(ev))
+
+
+def format_result(ev: dict, stats: dict | None = None) -> str:
+    """Same 4 lines followed by the real 1m WIN/LOSS the moment the candle closes."""
+    won = ev.get("result") == "WIN"
+    return "\n".join(_header(ev) + ["✅ WIN" if won else "❌ LOSS"])
+
+
+def _worker() -> None:
+    while True:
+        text, _ = _q.get()
+        try:
+            send(text or "")
+        except Exception as e:
+            _log(f"worker error: {type(e).__name__}: {str(e)[:100]}")
+        finally:
+            _q.task_done()
+
+
+def start_worker() -> None:
+    global _worker_started
+    if not _worker_started:
+        _worker_started = True
+        threading.Thread(target=_worker, daemon=True, name="telegram-notify").start()
+
+
+def is_configured() -> bool:
+    cfg = load_cfg()
+    return bool(cfg.get("bot_token") and cfg.get("chat_id") and cfg.get("enabled", True))
+
+
+def on_engine_event(ev: dict, stats: dict | None = None) -> None:
+    """Hook for PrecisionSignalEngine.on_event; non-blocking, fires immediately."""
+    kind = ev.get("type")
+    if kind not in ("signal", "result"):
+        return
+    decision = int(ev.get("decision_ts", 0) or 0)
+    key = decision * 2 + (1 if kind == "result" else 0)
+    with _lock:
+        if key in _seen:
+            return
+        _seen.add(key)
+        if len(_seen) > 4000:
+            _seen.clear()
+    text = format_signal(ev, stats) if kind == "signal" else format_result(ev, stats)
+    start_worker()
+    try:
+        _q.put_nowait((text, stats))
+    except queue.Full:
+        _log("notify queue full; dropped oldest")
+        try:
+            _q.get_nowait()
+            _q.task_done()
+        except queue.Empty:
+            pass
+        _q.put_nowait((text, stats))
+
+
+if __name__ == "__main__":
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--discover", action="store_true")
+    ap.add_argument("--test", action="store_true")
+    args = ap.parse_args()
+    cfg = load_cfg()
+    if args.discover:
+        cid = discover_chat()
+        print("chat_id configured:", bool(cid))
+    if args.test:
+        ok = send("✅ <b>OTC signal bot connected</b>\nEvery 30s-early signal and its real 1m WIN/LOSS result will arrive here in real time.")
+        print("test message sent:", ok)
+    if not args.discover and not args.test:
+        print("configured:", bool(cfg.get("bot_token")), "chat_id:", bool(cfg.get("chat_id")))

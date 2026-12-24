@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OTC Currency Bot — Live</title>
+<style>
+:root{--bg:#0b0f14;--card:#131b24;--line:#233040;--txt:#e8f0f8;--muted:#8ca0b5;--up:#22c55e;--down:#f43f5e;--warn:#f59e0b;--blue:#38bdf8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.45 system-ui,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:0}h2{font-size:14px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:22px 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.between{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;background:var(--muted)}
+.live .dot{background:var(--up);box-shadow:0 0 10px var(--up)}
+.muted{color:var(--muted)}.mono{font-family:ui-monospace,Consolas,monospace}
+.pill{padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid var(--line);background:#1b2735}
+.WIN{color:var(--up)}.LOSS{color:var(--down)}.PENDING{color:var(--warn)}
+.UP{color:var(--up)}.DOWN{color:var(--down)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat .k{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.stat .v{font-size:22px;font-weight:700;margin-top:2px}
+.big{font-size:26px;font-weight:800}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:8px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.scroll{overflow-x:auto}
+.countdown{font-size:13px;color:var(--blue)}
+.footer{margin-top:24px;color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card between" id="hdr">
+    <div>
+      <h1><span class="dot"></span> OTC Currency-Pair Bot <span class="pill" id="statusPill">CONNECTING</span></h1>
+      <div class="muted" id="meta">loading live state…</div>
+    </div>
+    <div style="text-align:right">
+      <div class="countdown mono" id="nextDec">next decision: --:--</div>
+      <div class="muted" id="clock">--:--:-- UTC</div>
+    </div>
+  </div>
+
+  <h2>Live signal &amp; result</h2>
+  <div class="card" id="liveCard">Waiting for first decision…</div>
+
+  <h2>Performance (real closed 1m candles)</h2>
+  <div class="grid" id="stats"></div>
+
+  <h2>Recent signals &amp; real WIN / LOSS</h2>
+  <div class="card scroll"><table id="recent">
+    <thead><tr><th>UTC</th><th>Pair</th><th>Signal</th><th>Trade window (UTC)</th><th>Strategy (this pair's own algo)</th><th>Open</th><th>Close</th><th>Result</th></tr></thead>
+    <tbody><tr><td colspan="8" class="muted">No resolved signals yet</td></tr></tbody>
+  </table></div>
+
+  <h2>Per-pair algorithms (best of all 1m combinations)</h2>
+  <div class="card scroll"><table id="algos">
+    <thead><tr><th>Pair</th><th>Selected strategy</th><th>Train WR</th><th>OOS WR</th><th>OOS signals</th><th>Score</th></tr></thead>
+    <tbody><tr><td colspan="6" class="muted">Loading strategies…</td></tr></tbody>
+  </table></div>
+
+  <h2>Adaptive learning &amp; long-term memory</h2>
+  <div class="grid" id="learning"></div>
+
+  <h2>Best &amp; worst times / days / months (with proof)</h2>
+  <div class="card scroll"><table id="memory">
+    <thead><tr><th>Window</th><th>Slot</th><th>Signals</th><th>Wins</th><th>Losses</th><th>Win rate</th><th>Expectancy</th></tr></thead>
+    <tbody><tr><td colspan="7" class="muted">Collecting historical proof…</td></tr></tbody>
+  </table></div>
+
+  <h2>Infrastructure (free, quota-safe)</h2>
+  <div class="grid" id="infra"></div>
+
+  <div class="footer">
+    Signals are emitted 30 seconds before a new 1m candle, resolved from its real open/close.
+    Currency pairs only. Signals only — no order placement. Historical win rates are estimates, not guarantees.
+  </div>
+</div>
+<script>
+const fmt = t => t ? new Date(t*1000).toISOString().slice(11,19) : '--:--:--';
+const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function nextDecision(now, gap){
+  const t = Math.ceil((now+30)/60)*60;
+  return {d:t-30, t};
+}
+function draw(s){
+  const now = Math.floor(Date.now()/1000);
+  const fresh = s && s.running && (now - s.last_update < 20);
+  document.getElementById('hdr').className = 'card between ' + (fresh?'live':'');
+  document.getElementById('statusPill').textContent = fresh ? 'LIVE' : (s?'STALE':'OFFLINE');
+  document.getElementById('clock').textContent = fmt(now)+' UTC';
+  if(!s) return;
+  document.getElementById('meta').textContent =
+    `${s.feed} · ${s.pairs.length} currency pairs · ${s.ticks} live ticks · ${s.closed_candles} closed candles processed · ${s.candles_stored} archived`;
+  const nd = nextDecision(now, s.max_signal_gap_seconds);
+  document.getElementById('nextDec').textContent =
+    `next decision ${fmt(nd.d)} UTC (in ${Math.max(0,nd.d-now)}s) · target candle ${fmt(nd.t)}–${fmt(nd.t+60)}`;
+
+  let html;
+  if(s.pending){
+    const p = s.pending;
+    const toStart = p.trade_start - now, toEnd = p.trade_end - now;
+    html = `<div class="between"><div>
+      <div class="muted">ACTIVE / PENDING SIGNAL</div>
+      <div class="big"><span class="${esc(p.direction)}">${esc(p.direction)}</span> · ${esc(p.pair)}</div>
+      <div class="mono muted">decision ${fmt(p.decision_ts)} · trade ${fmt(p.trade_start)} → ${fmt(p.trade_end)} UTC</div>
+      <div class="muted">${esc(p.strategy)} · backtest OOS ${(p.oos_win_rate*100).toFixed(1)}%</div>
+    </div><div style="text-align:right">
+      <div class="countdown mono">${toStart>0?('starts in '+toStart+'s'):(toEnd>0?('trade live · ends in '+toEnd+'s'):'resolving…')}</div>
+      <span class="pill PENDING">PENDING</span>
+    </div></div>`;
+  } else {
+    const last = s.recent && s.recent[0];
+    html = last
+      ? `<div class="muted">NO PENDING SIGNAL · last result</div>
+         <div class="big"><span class="${esc(last.result)}">${esc(last.result)}</span> · <span class="${esc(last.direction)}">${esc(last.direction)}</span> ${esc(last.pair)}</div>
+         <div class="mono muted">${fmt(last.trade_start)}–${fmt(last.trade_end)} UTC · ${esc(last.strategy)}</div>`
+      : 'Waiting for the first 30s-before-candle decision…';
+  }
+  document.getElementById('liveCard').innerHTML = html;
+
+  const stats = [
+    ['Signals resolved', s.signals_total], ['Wins', s.wins], ['Losses', s.losses],
+    ['Win rate', (s.win_rate*100).toFixed(1)+'%'],
+    ['Expectancy / stake', (s.expectancy_per_stake>=0?'+':'')+(s.expectancy_per_stake*100).toFixed(1)+'%'],
+    ['Breakeven (85% payout)', (s.breakeven*100).toFixed(2)+'%'],
+    ['Tick updates', s.ticks], ['Pairs (own algo each)', s.pairs.length],
+  ];
+  document.getElementById('stats').innerHTML = stats.map(([k,v])=>
+    `<div class="card stat"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join('');
+
+  const rows = (s.recent||[]).slice(0,40).map(r=>`<tr>
+    <td class="mono">${fmt(r.trade_start)}</td><td class="mono">${esc(r.pair)}</td>
+    <td class="${esc(r.direction)}">${esc(r.direction)}</td>
+    <td class="mono">${fmt(r.trade_start)}–${fmt(r.trade_end)}</td>
+    <td class="muted">${esc(r.strategy)}</td>
+    <td class="mono">${esc(r.open)}</td><td class="mono">${esc(r.close)}</td>
+    <td class="${esc(r.result)}">${esc(r.result)}</td></tr>`).join('');
+  document.getElementById('recent').tBodies[0].innerHTML = rows || '<tr><td colspan="8" class="muted">No resolved signals yet</td></tr>';
+
+  const algos = s.pairs.map(p=>{
+    const a = s.strategies[p]; if(!a) return '';
+    return `<tr><td class="mono">${esc(p)}</td><td>${esc(a.spec)}</td>
+      <td>${(a.win_rate*100).toFixed(1)}%</td><td>${(a.oos_win_rate*100).toFixed(1)}%</td>
+      <td>${a.oos_signals}</td><td>${a.score>=0?'+':''}${a.score.toFixed(3)}</td></tr>`;
+  }).join('');
+  document.getElementById('algos').tBodies[0].innerHTML = algos;
+
+  const L = s.learning || {}, M = s.memory || {};
+  const learning = [
+    ['Adaptive weight updates', L.updates ?? 0, 'Changes on EVERY resolved 1m candle; saved to disk'],
+    ['Pairs learned', L.pairs_covered ?? 0, 'Weights adapt across all currency pairs'],
+    ['Calibration slope', L.calibration_slope ?? 0, 'Keeps confidence honest as regime changes'],
+    ['Last weight change', L.last_weight_delta ?? 0, 'Proof weights are actively changing'],
+    ['Time slots learned', (M.coverage?.pair_time_slots ?? 0)+' / '+(M.coverage?.pair_time_slots_total ?? 0),
+      (M.coverage?.coverage_pct ?? 0)+'% coverage · grows as history accumulates'],
+    ['Live results recorded', M.live_results_count ?? 0, 'Permanent proof ledger in logs/live_signals.csv'],
+  ];
+  document.getElementById('learning').innerHTML = learning.map(([k,v,d])=>
+    `<div class="card stat"><div class="k">${esc(k)}</div><div class="v" style="font-size:19px">${esc(v)}</div><div class="muted" style="font-size:11px">${esc(d)}</div></div>`).join('');
+
+  let mrows = '';
+  for(const [key, title] of [['hour_block','4h UTC block'],['weekday','Weekday'],['month','Month']]){
+    const bs = (M.best?.[key]||[])[0], ws = (M.worst?.[key]||[])[0];
+    for(const [tag, r] of [['BEST', bs],['WORST', ws]]){
+      if(!r) { mrows += `<tr><td>${title}</td><td colspan="6" class="muted">Not enough proof yet</td></tr>`; continue; }
+      mrows += `<tr><td>${tag} · ${title}</td><td>${esc(r.label)}</td><td>${r.signals}</td>
+        <td class="WIN">${r.wins}</td><td class="LOSS">${r.losses}</td>
+        <td>${(r.win_rate*100).toFixed(1)}%</td><td class="${r.expectancy>=0?'WIN':'LOSS'}">${(r.expectancy*100).toFixed(1)}%</td></tr>`;
+    }
+  }
+  for(const [tag, arr] of [['LIVE BEST', M.live_best||[]],['LIVE WORST', M.live_worst||[]]]){
+    const r = arr[0];
+    if(r) mrows += `<tr><td>${tag}</td><td>${esc(r.label)}</td><td>${r.signals}</td>
+      <td class="WIN">${r.wins}</td><td class="LOSS">${r.losses}</td>
+      <td>${(r.win_rate*100).toFixed(1)}%</td><td class="${r.expectancy>=0?'WIN':'LOSS'}">${(r.expectancy*100).toFixed(1)}%</td></tr>`;
+  }
+  document.getElementById('memory').tBodies[0].innerHTML = mrows;
+
+  const infra = [
+    ['Local engine', fresh?'RUNNING':'NOT RUNNING', fresh?'Supervisor restarts any crash automatically':'Start python tools/run_live.py'],
+    ['Live feed', 'XCharts REST tick stream', `${s.ticks} price updates · ${s.candles_stored} candles archived (gzip compacted)`],
+    ['GitHub / backend', 'Free Actions + private repo', 'History import, strategy search and code backup run free'],
+    ['Supabase', esc(s.supabase_status), `${s.supabase_rows_written||0} tiny rows / ${s.supabase_bytes_written||0} bytes total (<0.1 MB/month of 500 MB free)`],
+    ['Free limits', 'SAFE', 'Heavy work stays local / GitHub; Supabase does the absolute minimum'],
+  ];
+  document.getElementById('infra').innerHTML = infra.map(([k,v,d])=>
+    `<div class="card stat"><div class="k">${esc(k)}</div><div class="v" style="font-size:16px">${v}</div><div class="muted" style="font-size:11px">${esc(d)}</div></div>`).join('');
+}
+async function poll(){
+  try{ const r=await fetch('/api/state?t='+Date.now(),{cache:'no-store'}); draw(r.ok?await r.json():null); }
+  catch(e){ draw(null); }
+}
+poll(); setInterval(poll,2000);
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "_comment": "Copy to xcharts.local.json and fill from YOUR OWN signed-in xcharts.live/chart/ browser session. Never share this file or put it in GitHub.",
+  "cookie": "",
+  "ws_url": "",
+  "pairs": [],
+  "mode": "tick",
+  "expiry_seconds": 60,
+  "subscribe_messages": ["{\"type\":\"subscribe\",\"pair\":\"{pair}\"}"],
+  "message_wrapper": "",
+  "ts_divisor": 1,
+  "field_map": {
+    "pair": "pair",
+    "ts": "time",
+    "open": "open",
+    "high": "high",
+    "low": "low",
+    "close": "close"
+  },
+  "rest_url_template": "",
+  "rest_candles_path": ""
+}

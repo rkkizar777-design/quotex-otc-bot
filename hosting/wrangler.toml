@@ -1,0 +1,13 @@
+name = "otc-bot"
+main = "src/index.js"
+compatibility_date = "2026-12-24"
+workers_dev = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+[vars]
+# Public raw status JSON published by the local bot (no secrets). Update after repo creation.
+STATE_URL = "https://raw.githubusercontent.com/rkkizar777-design/quotex-otc-bot/main/status_public.json"
