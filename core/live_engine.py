@@ -270,6 +270,15 @@ class PrecisionSignalEngine:
             # if 5m trend is opposite, need stronger proof
             if t5 == -d:
                 proof -= 1
+            # learn from past losses: avoid same losing setup
+            loss_key = f"{pair}|{('UP' if d>0 else 'DOWN')}|{strat.spec}|{hb}"
+            lesson = (self.time_memory.data.get('loss_lessons', {}) or {}).get(loss_key)
+            if lesson:
+                lw = int(lesson.get('losses',0)); ww = int(lesson.get('wins',0))
+                if lw >= 2 and lw > ww:
+                    continue
+                if lw >= 1 and lw > ww and rank < 0.15:
+                    continue
             # reversal setups need extra proof
             spec = (strat.spec or "").lower()
             is_reversal = any(k in spec for k in ("_rev", "engulf", "hammer", "streak", "bb_10_1.5_rev", "bb_10_2.0_rev", "bb_20_1.5_rev", "bb_20_2.0_rev"))
@@ -394,6 +403,25 @@ class PrecisionSignalEngine:
             self.signals += 1
             self.wins += int(won)
             self.time_memory.record_live(p)
+            # learn from loss: store cause context
+            try:
+                loss_key = f"{p['pair']}|{p['direction']}|{p.get('strategy','')}|{slot_of(int(p['trade_start']))[1]}"
+                losses = self.time_memory.data.setdefault('loss_lessons', {})
+                rec = losses.setdefault(loss_key, {'losses':0,'wins':0,'last':0})
+                if result == 'LOSS':
+                    rec['losses'] += 1
+                    rec['last'] = int(p['trade_end'])
+                else:
+                    rec['wins'] += 1
+                # keep bounded
+                if len(losses) > 3000:
+                    # drop oldest low-value
+                    for k in list(losses.keys())[:500]:
+                        if losses[k].get('losses',0) <= losses[k].get('wins',0):
+                            losses.pop(k, None)
+                self.time_memory.save()
+            except Exception:
+                pass
             # attach last 5 candles for chart image
             try:
                 hist = self.store.history(p["pair"]) or []
