@@ -97,9 +97,15 @@ def _bootstrap_history(engine: PrecisionSignalEngine) -> None:
 def main():
     stop = threading.Event()
     print("[boot] loading 28 per-pair strategies, long-term memory and adaptive weights…", flush=True)
+    publisher = GitHubStatusPublisher(ROOT)
+    try:
+        if publisher.load_learned():
+            print("[boot] restored learned state from GitHub", flush=True)
+    except Exception as e:
+        print(f"[boot] learned-state restore skipped: {e}", flush=True)
     engine = PrecisionSignalEngine(ROOT, on_event=on_event)
     engine.sync = MinimalSync(ROOT)
-    engine.publisher = GitHubStatusPublisher(ROOT)
+    engine.publisher = publisher
     engine_ref["obj"] = engine
     _bootstrap_history(engine)
     # rebuild memory/weights after bootstrap so fresh cloud boots have context

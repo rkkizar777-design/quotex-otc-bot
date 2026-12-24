@@ -78,6 +78,27 @@ class GitHubStatusPublisher:
         except (OSError, ValueError):
             return {}
 
+    def _headers(self):
+        return {"Authorization": f"token {self.token}",
+                "Accept": "application/vnd.github+json",
+                "User-Agent": "quotex-otc-bot"}
+
+    def _get_sha(self, path: str):
+        url = f"{API}/repos/{self.repo}/contents/{path}"
+        r = requests.get(url, headers=self._headers(), params={"ref": self.branch}, timeout=15)
+        if r.status_code == 200:
+            return r.json().get("sha")
+        return None
+
+    def _put_file(self, path: str, content: bytes, message: str) -> bool:
+        url = f"{API}/repos/{self.repo}/contents/{path}"
+        sha = self._get_sha(path)
+        payload = {"message": message, "content": base64.b64encode(content).decode("ascii"), "branch": self.branch}
+        if sha:
+            payload["sha"] = sha
+        put = requests.put(url, headers=self._headers(), json=payload, timeout=20)
+        return put.status_code in (200, 201)
+
     @property
     def enabled(self) -> bool:
         return bool(self.token and self.repo and self.cfg.get("enabled", True))
@@ -90,29 +111,86 @@ class GitHubStatusPublisher:
             return False
         try:
             content = json.dumps(state, separators=(",", ":")).encode("utf-8")
-            url = f"{API}/repos/{self.repo}/contents/{self.path}"
-            headers = {"Authorization": f"token {self.token}",
-                       "Accept": "application/vnd.github+json",
-                       "User-Agent": "quotex-otc-bot"}
-            # get existing sha
-            sha = None
-            r = requests.get(url, headers=headers, params={"ref": self.branch}, timeout=15)
-            if r.status_code == 200:
-                sha = r.json().get("sha")
-            payload = {
-                "message": f"bot status {time.strftime('%Y-%m-%d %H:%M:%S UTC', time.gmtime())}",
-                "content": base64.b64encode(content).decode("ascii"),
-                "branch": self.branch,
-            }
-            if sha:
-                payload["sha"] = sha
-            put = requests.put(url, headers=headers, json=payload, timeout=20)
-            if put.status_code in (200, 201):
+            ok = self._put_file(self.path, content, f"bot status {time.strftime('%Y-%m-%d %H:%M:%S UTC', time.gmtime())}")
+            if ok:
                 self.last = now
                 self.last_error = ""
+                # also persist learned state so redeploys don't forget
+                try:
+                    self.publish_learned()
+                except Exception:
+                    pass
                 return True
-            self.last_error = f"http_{put.status_code}"
+            self.last_error = "publish_failed"
             return False
         except Exception as e:
             self.last_error = type(e).__name__
+            return False
+
+    def publish_learned(self) -> bool:
+        """Persist small learned state (weights + time memory) to GitHub."""
+        if not self.enabled:
+            return False
+        learned = {}
+        for name, rel in [("weights", "weights/live_weights.json"), ("time_memory", "memory/time_memory.json")]:
+            p = os.path.join(self.root, rel)
+            if os.path.exists(p):
+                try:
+                    learned[name] = json.load(open(p, encoding="utf-8"))
+                except Exception:
+                    pass
+        # include compact signal stats for continuity
+        sig = os.path.join(self.root, "logs", "live_signals.csv")
+        if os.path.exists(sig):
+            try:
+                import csv
+                rows = list(csv.DictReader(open(sig, newline="", encoding="utf-8")))
+                learned["signal_rows"] = rows[-200:]
+            except Exception:
+                pass
+        if not learned:
+            return False
+        content = json.dumps(learned, separators=(",", ":")).encode("utf-8")
+        # keep small (under ~1MB)
+        if len(content) > 900_000:
+            learned.pop("signal_rows", None)
+            content = json.dumps(learned, separators=(",", ":")).encode("utf-8")
+        return self._put_file("state/learned.json", content, "bot learned state")
+
+    def load_learned(self) -> bool:
+        """Restore learned state on fresh boot (e.g. Render redeploy)."""
+        if not self.enabled:
+            return False
+        try:
+            url = f"{API}/repos/{self.repo}/contents/state/learned.json"
+            r = requests.get(url, headers=self._headers(), params={"ref": self.branch}, timeout=15)
+            if r.status_code != 200:
+                return False
+            data = r.json()
+            content = base64.b64decode(data.get("content", "")).decode("utf-8")
+            learned = json.loads(content)
+            # restore weights
+            w = learned.get("weights")
+            if w and not os.path.exists(os.path.join(self.root, "weights", "live_weights.json")):
+                os.makedirs(os.path.join(self.root, "weights"), exist_ok=True)
+                json.dump(w, open(os.path.join(self.root, "weights", "live_weights.json"), "w", encoding="utf-8"))
+            # restore time memory
+            tm = learned.get("time_memory")
+            if tm and not os.path.exists(os.path.join(self.root, "memory", "time_memory.json")):
+                os.makedirs(os.path.join(self.root, "memory"), exist_ok=True)
+                json.dump(tm, open(os.path.join(self.root, "memory", "time_memory.json"), "w", encoding="utf-8"))
+            # restore signal rows
+            rows = learned.get("signal_rows")
+            sig = os.path.join(self.root, "logs", "live_signals.csv")
+            if rows and not os.path.exists(sig):
+                os.makedirs(os.path.join(self.root, "logs"), exist_ok=True)
+                import csv
+                fields = ["decision_ts","trade_start","trade_end","pair","direction","strategy","score","oos_win_rate","open","close","result"]
+                with open(sig, "w", newline="", encoding="utf-8") as f:
+                    wri = csv.DictWriter(f, fieldnames=fields)
+                    wri.writeheader()
+                    for row in rows:
+                        wri.writerow({k: row.get(k, "") for k in fields})
+            return True
+        except Exception:
             return False
