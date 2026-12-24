@@ -194,12 +194,22 @@ def _header(ev: dict) -> list[str]:
 
 def format_signal(ev: dict, stats: dict | None = None) -> str:
     """Exact requested order: pair / M1 / entry time / direction."""
-    return "\n".join(_header(ev))
+    lines = _header(ev)
+    if stats:
+        total = int(stats.get("wins", 0)) + int(stats.get("losses", 0))
+        wr = float(stats.get("win_rate", 0)) * 100
+        lines.append(f"📊 {stats.get('wins', 0)}W / {stats.get('losses', 0)}L ({total}) · {wr:.1f}%")
+    return "\n".join(lines)
 
 
 def format_result(ev: dict, stats: dict | None = None) -> str:
     """Result is sent as a separate message after the 1m candle closes."""
-    return "✅ WIN" if ev.get("result") == "WIN" else "❌ LOSS"
+    line = "✅ WIN" if ev.get("result") == "WIN" else "❌ LOSS"
+    if stats:
+        total = int(stats.get("wins", 0)) + int(stats.get("losses", 0))
+        wr = float(stats.get("win_rate", 0)) * 100
+        line += f"\n📊 {stats.get('wins', 0)}W / {stats.get('losses', 0)}L ({total}) · {wr:.1f}%"
+    return line
 
 
 def _worker() -> None:
