@@ -396,17 +396,17 @@ class PrecisionSignalEngine:
             self.time_memory.record_live(p)
             # attach last 5 candles for chart image
             try:
-                hist = self.store.history(p["pair"])
+                hist = self.store.history(p["pair"]) or []
                 rows = [c.to_row() for c in hist[-5:]]
-                if len(rows) < 5:
-                    mem = (self.store._mem.get(p["pair"]) or [])[-5:]
-                    if len(mem) > len(rows):
-                        rows = [c.to_row() for c in mem]
-                if not rows:
-                    rows = [{"pair": p["pair"], "ts": int(p["trade_end"]), "open": float(p["open"]), "high": max(float(p["open"]), float(p["close"])), "low": min(float(p["open"]), float(p["close"])), "close": float(p["close"]), "expiry": 60}]
-                p["chart_candles"] = rows
+                mem = list(self.store._mem.get(p["pair"]) or [])
+                if len(mem) >= len(rows):
+                    rows = [c.to_row() for c in mem[-5:]]
+                # ensure result candle is included
+                if not rows or int(float(rows[-1].get("ts", 0))) != int(p["trade_end"]):
+                    rows = (rows + [candle.to_row()])[-5:]
+                p["chart_candles"] = rows[-5:]
             except Exception:
-                p["chart_candles"] = [{"pair": p.get("pair",""), "ts": int(p.get("trade_end",0)), "open": float(p.get("open",0) or 0), "high": max(float(p.get("open",0) or 0), float(p.get("close",0) or 0)), "low": min(float(p.get("open",0) or 0), float(p.get("close",0) or 0)), "close": float(p.get("close",0) or 0), "expiry": 60}]
+                p["chart_candles"] = [candle.to_row()]
             self.pending = None
             self._emit("result", p)
 
