@@ -30,6 +30,7 @@ from .learner import AdaptiveWeights, features_at, train_from_history
 from .strategy import BarArrays, Strategy, load_strategies
 from .time_memory import TimeMemory, slot_of, slot_label
 from .pattern_memory import PatternMemory
+from .schedule import PairSchedule
 
 SIGNAL_FIELDS = ("decision_ts", "trade_start", "trade_end", "pair", "direction",
                  "strategy", "score", "oos_win_rate", "open", "close", "result")
@@ -76,6 +77,7 @@ class PrecisionSignalEngine:
         self.time_memory = TimeMemory(root, self.payout)
         self.time_memory.rebuild(self.store, self.strategies, optimize=True)
         self.patterns = PatternMemory(root)
+        self.schedule = PairSchedule(root)
         self.weights = AdaptiveWeights(root)
         if self.weights.updates == 0:
             train_from_history(self.store, self.strategies, self.weights)
@@ -93,6 +95,10 @@ class PrecisionSignalEngine:
         for p in sorted(self.strategies):
             s = self.time_memory.strategy_for(p, now, self.strategies)
             current[p] = s.to_dict()
+        pair_schedule = []
+        for p in sorted(self.strategies):
+            open_now = self.schedule.is_open(p, now)
+            pair_schedule.append({"pair": p, "open": open_now})
         return {
             "running": True,
             "started_at": self.started_at,
@@ -120,6 +126,7 @@ class PrecisionSignalEngine:
             "memory": self.time_memory.summary(),
             "patterns": {"pairs": len(getattr(self, "patterns", None).data) if getattr(self, "patterns", None) else 0,
                          "total": sum(len(v) for v in (self.patterns.data.values() if getattr(self, "patterns", None) else []))},
+            "pair_schedule": pair_schedule,
             "supabase_status": (self.sync.status if self.sync else "disabled (local only)"),
             "supabase_rows_written": (self.sync.rows_written if self.sync else 0),
             "supabase_bytes_written": (self.sync.bytes_written if self.sync else 0),
@@ -205,6 +212,8 @@ class PrecisionSignalEngine:
         candidates = []
         be = 1.0 / (1.0 + self.payout / 100.0)
         for pair, default in self.strategies.items():
+            if not self.schedule.is_open(pair, decision_ts):
+                continue
             strat = self.strategy_for(pair, decision_ts)
             hist = self.store.history(pair)
             # strict causality: at D=T-30 last completed bar closed at T-60
@@ -282,6 +291,8 @@ class PrecisionSignalEngine:
             # fallback: choose best available direction (no random), so bot still acts every 3 min
             fallback = []
             for pair, default in self.strategies.items():
+                if not self.schedule.is_open(pair, decision_ts):
+                    continue
                 strat = self.strategy_for(pair, decision_ts)
                 hist = self.store.history(pair)
                 if not hist or hist[-1].ts > target_start - 60:

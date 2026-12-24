@@ -121,6 +121,15 @@
   </div>
 
   <div class="section card">
+    <h2 style="margin-top:0">Pairs open/closed now (UTC+1 schedule)</h2>
+    <div class="small" style="margin-bottom:8px">Green = open now (bot can use). Red = closed now (bot will not send signals for it).</div>
+    <table>
+      <thead><tr><th>Pair</th><th>Status now</th><th>What this means</th></tr></thead>
+      <tbody id="scheduleTable"><tr><td colspan="3" class="muted">Loading...</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="section card">
     <h2 style="margin-top:0">Pairs and strategies (what bot uses)</h2>
     <div class="small" style="margin-bottom:8px">Each pair has its own chosen strategy. The bot can change this when it learns better.</div>
     <table>
@@ -320,6 +329,13 @@ async function load(){
       ['6. Learn from result', lastDone ? `Last result: ${lastDone.result} on ${pairName(lastDone.pair)}. I save this lesson.` : 'No finished result yet.']
     ];
     document.getElementById('brainSteps').innerHTML = steps.map(([a,b])=>`<div class="step"><div class="slabel">${a}</div><div class="sval">${b}</div></div>`).join('');
+
+    // schedule
+    const sched = s.pair_schedule || [];
+    document.getElementById('scheduleTable').innerHTML = sched.length ? sched.map(x=>{
+      const open = !!x.open;
+      return `<tr><td>${pairName(x.pair)}</td><td>${open?'<span class="good">OPEN now</span>':'<span class="bad">CLOSED now</span>'}</td><td class="small">${open?'Bot can watch and signal this pair now.':'Bot will wait. This pair is outside its OTC schedule (UTC+1).'}</td></tr>`;
+    }).join('') : '<tr><td colspan="3" class="muted">No schedule data.</td></tr>';
 
   }catch(e){
     document.getElementById('status').innerHTML = '<span class="bad">ERROR</span>';

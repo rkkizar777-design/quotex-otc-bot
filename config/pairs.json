@@ -16,6 +16,9 @@
     "NZDJPY_otc",
     "NZDUSD_otc",
     "BRLUSD_otc",
-    "USDPKR_otc"
+    "USDPKR_otc",
+    "USDIDR_otc",
+    "USDINR_otc",
+    "USDZAR_otc"
   ]
 }
