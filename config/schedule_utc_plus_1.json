@@ -1,0 +1,36 @@
+{
+  "timezone": "UTC+1",
+  "always_open": [
+    "AUDNZD_otc","CADCHF_otc","EURNZD_otc","GBPNZD_otc","NZDCAD_otc","NZDCHF_otc","NZDJPY_otc","NZDUSD_otc",
+    "USDARS_otc","USDBDT_otc","USDBRL_otc","BRLUSD_otc","USDCOP_otc","USDDZD_otc","USDEGP_otc","USDIDR_otc","USDINR_otc","USDMXN_otc","USDNGN_otc","USDPHP_otc","USDPKR_otc","USDZAR_otc"
+  ],
+  "windows": {
+    "AUDCHF_otc": [
+      {"days":["Thu","Fri","Mon","Tue","Wed"],"start":"19:45","end":"03:00"},
+      {"days":["Sat","Sun"],"start":"00:00","end":"23:59"}
+    ],
+    "EURGBP_otc": [
+      {"days":["Thu","Fri","Mon","Tue"],"start":"20:45","end":"07:00"},
+      {"days":["Wed"],"start":"20:45","end":"00:59"},
+      {"days":["Sat","Sun"],"start":"00:00","end":"23:59"}
+    ],
+    "AUDCAD_otc": [{"days":["Thu","Fri","Mon","Tue"],"start":"21:00","end":"03:00"},{"days":["Sat","Sun"],"start":"00:00","end":"23:59"}],
+    "AUDJPY_otc": [{"days":["Thu","Fri","Mon","Tue"],"start":"21:00","end":"03:00"},{"days":["Sat","Sun"],"start":"00:00","end":"23:59"}],
+    "AUDUSD_otc": [{"days":["Thu","Fri","Mon","Tue"],"start":"21:00","end":"03:00"},{"days":["Sat","Sun"],"start":"00:00","end":"23:59"}],
+    "CADJPY_otc": [{"days":["Thu","Fri","Mon","Tue"],"start":"21:00","end":"03:00"},{"days":["Sat","Sun"],"start":"00:00","end":"23:59"}],
+    "CHFJPY_otc": [{"days":["Thu","Fri","Mon","Tue"],"start":"21:00","end":"03:00"},{"days":["Sat","Sun"],"start":"00:00","end":"23:59"}],
+    "EURAUD_otc": [{"days":["Thu","Fri","Mon","Tue"],"start":"21:00","end":"03:00"},{"days":["Sat","Sun"],"start":"00:00","end":"23:59"}],
+    "EURCAD_otc": [{"days":["Thu","Fri","Mon","Tue"],"start":"21:00","end":"03:00"},{"days":["Sat","Sun"],"start":"00:00","end":"23:59"}],
+    "EURCHF_otc": [{"days":["Thu","Fri","Mon","Tue"],"start":"21:00","end":"03:00"},{"days":["Sat","Sun"],"start":"00:00","end":"23:59"}],
+    "EURJPY_otc": [{"days":["Thu","Fri","Mon","Tue"],"start":"21:00","end":"03:00"},{"days":["Sat","Sun"],"start":"00:00","end":"23:59"}],
+    "EURUSD_otc": [{"days":["Thu","Fri","Mon","Tue"],"start":"21:00","end":"03:00"},{"days":["Sat","Sun"],"start":"00:00","end":"23:59"}],
+    "GBPAUD_otc": [{"days":["Thu","Fri","Mon","Tue"],"start":"21:00","end":"03:00"},{"days":["Sat","Sun"],"start":"00:00","end":"23:59"}],
+    "GBPCAD_otc": [{"days":["Thu","Fri","Mon","Tue"],"start":"21:00","end":"03:00"},{"days":["Sat","Sun"],"start":"00:00","end":"23:59"}],
+    "GBPCHF_otc": [{"days":["Thu","Fri","Mon","Tue"],"start":"21:00","end":"03:00"},{"days":["Sat","Sun"],"start":"00:00","end":"23:59"}],
+    "GBPJPY_otc": [{"days":["Thu","Fri","Mon","Tue"],"start":"21:00","end":"03:00"},{"days":["Sat","Sun"],"start":"00:00","end":"23:59"}],
+    "GBPUSD_otc": [{"days":["Thu","Fri","Mon","Tue"],"start":"21:00","end":"03:00"},{"days":["Sat","Sun"],"start":"00:00","end":"23:59"}],
+    "USDCAD_otc": [{"days":["Thu","Fri","Mon","Tue"],"start":"21:00","end":"03:00"},{"days":["Sat","Sun"],"start":"00:00","end":"23:59"}],
+    "USDCHF_otc": [{"days":["Thu","Fri","Mon","Tue"],"start":"21:00","end":"03:00"},{"days":["Sat","Sun"],"start":"00:00","end":"23:59"}],
+    "USDJPY_otc": [{"days":["Thu","Fri","Mon","Tue"],"start":"21:00","end":"03:00"},{"days":["Sat","Sun"],"start":"00:00","end":"23:59"}]
+  }
+}
