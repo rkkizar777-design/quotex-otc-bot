@@ -175,6 +175,7 @@ class PrecisionSignalEngine:
         if self.pending is not None or decision_ts - self.last_decision_ts < MIN_SIGNAL_GAP:
             return None
         candidates = []
+        be = 1.0 / (1.0 + self.payout / 100.0)
         for pair, default in self.strategies.items():
             strat = self.strategy_for(pair, decision_ts)
             hist = self.store.history(pair)
@@ -182,13 +183,22 @@ class PrecisionSignalEngine:
             if not hist or hist[-1].ts > target_start - 60:
                 continue
             d = strat.direction(BarArrays(hist), len(hist) - 1)
-            if d != 0:
-                rank = strat.score + 0.15 * self.time_memory.pair_edge(pair)
-                candidates.append((rank, pair, "UP" if d > 0 else "DOWN", strat, d))
+            if d == 0:
+                continue
+            # strict edge gate: no random/weak signals
+            if strat.oos_signals < 20 or strat.oos_win_rate < (be + 0.02) or strat.oos_expectancy <= 0:
+                continue
+            rank = strat.score + 0.15 * self.time_memory.pair_edge(pair)
+            if rank <= 0:
+                continue
+            candidates.append((rank, pair, "UP" if d > 0 else "DOWN", strat, d))
         if not candidates:
             return None
         candidates.sort(key=lambda x: x[0], reverse=True)
         score, pair, direction, strat, d = candidates[0]
+        # final confidence gate
+        if score < 0.05:
+            return None
         wd, hb, mo = slot_of(target_start)
         hist = self.store.history(pair)
         x = features_at(hist, len(hist) - 1, 0, strat.oos_win_rate - 0.5)
