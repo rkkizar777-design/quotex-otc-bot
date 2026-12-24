@@ -332,9 +332,19 @@ async function load(){
 
     // schedule
     const sched = s.pair_schedule || [];
+    function fmtWindows(x){
+      if(x.always_open) return 'Open 24/7 (OTC)';
+      const ws = x.windows||[];
+      if(!ws.length) return 'Schedule not set';
+      return ws.map(w=>`${(w.days||[]).join(', ')} ${w.start}-${w.end}`).join(' | ');
+    }
     document.getElementById('scheduleTable').innerHTML = sched.length ? sched.map(x=>{
       const open = !!x.open;
-      return `<tr><td>${pairName(x.pair)}</td><td>${open?'<span class="good">OPEN now</span>':'<span class="bad">CLOSED now</span>'}</td><td class="small">${open?'Bot can watch and signal this pair now.':'Bot will wait. This pair is outside its OTC schedule (UTC+1).'}</td></tr>`;
+      return `<tr>
+        <td>${pairName(x.pair)}</td>
+        <td>${open?'<span class="good">OPEN now</span>':'<span class="bad">CLOSED now</span>'}</td>
+        <td class="small">${fmtWindows(x)} <span class="muted">(UTC+1)</span></td>
+      </tr>`;
     }).join('') : '<tr><td colspan="3" class="muted">No schedule data.</td></tr>';
 
   }catch(e){

@@ -98,7 +98,13 @@ class PrecisionSignalEngine:
         pair_schedule = []
         for p in sorted(self.strategies):
             open_now = self.schedule.is_open(p, now)
-            pair_schedule.append({"pair": p, "open": open_now})
+            wins = self.schedule.windows.get(p)
+            pair_schedule.append({
+                "pair": p,
+                "open": open_now,
+                "always_open": p in self.schedule.always,
+                "windows": wins or [],
+            })
         return {
             "running": True,
             "started_at": self.started_at,
