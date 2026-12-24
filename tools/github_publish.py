@@ -132,7 +132,7 @@ class GitHubStatusPublisher:
         if not self.enabled:
             return False
         learned = {}
-        for name, rel in [("weights", "weights/live_weights.json"), ("time_memory", "memory/time_memory.json")]:
+        for name, rel in [("weights", "weights/live_weights.json"), ("time_memory", "memory/time_memory.json"), ("patterns", "memory/patterns.json")]:
             p = os.path.join(self.root, rel)
             if os.path.exists(p):
                 try:
@@ -185,6 +185,11 @@ class GitHubStatusPublisher:
             if tm and not os.path.exists(os.path.join(self.root, "memory", "time_memory.json")):
                 os.makedirs(os.path.join(self.root, "memory"), exist_ok=True)
                 json.dump(tm, open(os.path.join(self.root, "memory", "time_memory.json"), "w", encoding="utf-8"))
+            # restore pattern fingerprints
+            pm = learned.get("patterns")
+            if pm and not os.path.exists(os.path.join(self.root, "memory", "patterns.json")):
+                os.makedirs(os.path.join(self.root, "memory"), exist_ok=True)
+                json.dump(pm, open(os.path.join(self.root, "memory", "patterns.json"), "w", encoding="utf-8"))
             # restore signal rows
             rows = learned.get("signal_rows")
             sig = os.path.join(self.root, "logs", "live_signals.csv")

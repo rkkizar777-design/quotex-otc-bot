@@ -255,6 +255,7 @@ def main():
         try:
             engine.weights.save(snapshot=True)
             engine.time_memory.save()
+            engine.patterns.save()
             engine._write_status()
             srv.shutdown()
         except Exception:

@@ -29,6 +29,7 @@ from .candles import Candle, CandleStore
 from .learner import AdaptiveWeights, features_at, train_from_history
 from .strategy import BarArrays, Strategy, load_strategies
 from .time_memory import TimeMemory, slot_of, slot_label
+from .pattern_memory import PatternMemory
 
 SIGNAL_FIELDS = ("decision_ts", "trade_start", "trade_end", "pair", "direction",
                  "strategy", "score", "oos_win_rate", "open", "close", "result")
@@ -74,6 +75,7 @@ class PrecisionSignalEngine:
         # Time-aware memory + proof ledger, and continuous adaptive weights
         self.time_memory = TimeMemory(root, self.payout)
         self.time_memory.rebuild(self.store, self.strategies, optimize=True)
+        self.patterns = PatternMemory(root)
         self.weights = AdaptiveWeights(root)
         if self.weights.updates == 0:
             train_from_history(self.store, self.strategies, self.weights)
@@ -189,6 +191,13 @@ class PrecisionSignalEngine:
             if strat.oos_signals < 20 or strat.oos_win_rate < (be + 0.03) or strat.oos_expectancy <= 0:
                 continue
             rank = strat.score + 0.15 * self.time_memory.pair_edge(pair)
+            # fingerprint memory: repeating 4-5 candle pattern edge
+            pdir, pconf, pn = self.patterns.score(pair, hist, n=5)
+            if pn >= 8:
+                if pdir == d:
+                    rank += min(0.12, pconf)   # pattern agrees
+                elif pdir == -d and pconf >= 0.12:
+                    continue                    # strong opposite pattern = danger
             # avoid pairs that are currently performing badly live (after enough samples)
             live = (self.time_memory.data.get("pair_stats", {}) or {}).get(pair, {})
             live_n = int(live.get("wins", 0)) + int(live.get("losses", 0))
@@ -249,6 +258,14 @@ class PrecisionSignalEngine:
         """Receive a CLOSED candle; learn from it and resolve any pending signal at its real end."""
         self.closed_candles += 1
         self.store.append(candle)
+        try:
+            hist = self.store.history(candle.pair)
+            if len(hist) >= 7:
+                self.patterns.record(candle.pair, hist, n=5)
+                if self.closed_candles % 200 == 0:
+                    self.patterns.save()
+        except Exception:
+            pass
         self._learn_candle(candle)
         now = int(time.time())
         if now - self._last_rebuild >= REBUILD_EVERY:
