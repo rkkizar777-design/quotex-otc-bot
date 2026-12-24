@@ -242,6 +242,12 @@ class PrecisionSignalEngine:
                 live_wr = live.get("wins", 0) / live_n
                 if live_wr < be:
                     continue
+            # cooldown after recent losses on same pair (prevents revenge/reversal spam)
+            recent_pair = [r for r in self.rows[-30:] if r.get("pair")==pair and r.get("result") in ("WIN","LOSS")]
+            if len(recent_pair) >= 2 and all(r.get("result")=="LOSS" for r in recent_pair[-2:]):
+                continue
+            if len(recent_pair) >= 3 and sum(1 for r in recent_pair[-3:] if r.get("result")=="LOSS") >= 3:
+                continue
             if rank <= 0.01:
                 continue
             candidates.append((rank, pair, "UP" if d > 0 else "DOWN", strat, d))
