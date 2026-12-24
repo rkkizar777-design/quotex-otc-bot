@@ -18,10 +18,10 @@ import os
 from typing import Dict, List, Sequence
 
 from .candles import Candle, CandleStore
-from .strategy import BarArrays, Strategy, optimize_pair, signal_dirs
+from .strategy import BarArrays, Strategy, _score_rule, all_conditions, optimize_pair, signal_dirs
 
 HOUR_BLOCK = 4  # 4-hour UTC blocks: 0=00-03 UTC ... 5=20-23 UTC
-MIN_SLOT_BARS = 160
+MIN_SLOT_BARS = 70
 MIN_PROOF_SIGNALS = 12
 WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -67,6 +67,24 @@ class TimeMemory:
         all_wd_bars: Dict[int, list] = {}
         all_mo_bars: Dict[int, list] = {}
         pair_slot_bars: Dict[tuple, list] = {}
+        # optional top strategies discovered by the full all-combinations search
+        top_by_pair: Dict[str, list] = {}
+        cfg_path = os.path.join(self.root, "config", "strategies.json")
+        if os.path.exists(cfg_path):
+            try:
+                with open(cfg_path, encoding="utf-8") as f:
+                    cfg = json.load(f)
+                for pair, d in (cfg.get("pairs") or {}).items():
+                    tops = []
+                    for s in (d.get("top") or []):
+                        try:
+                            tops.append(Strategy.from_dict(s))
+                        except (KeyError, TypeError, ValueError):
+                            continue
+                    top_by_pair[pair] = tops
+            except (OSError, ValueError):
+                pass
+        single_conds = all_conditions()
 
         for pair, strat in pair_strategies.items():
             bars = store.history(pair)
@@ -79,7 +97,7 @@ class TimeMemory:
                 all_day_bars.setdefault(hb, []).append((base_dirs[i], b))
                 all_wd_bars.setdefault(wd, []).append((base_dirs[i], b))
                 all_mo_bars.setdefault(mo, []).append((base_dirs[i], b))
-                pair_slot_bars.setdefault((pair, wd, hb, mo), []).append(b)
+                pair_slot_bars.setdefault((pair, wd, hb), []).append(b)
 
         def summarize(items: list, label: str) -> dict | None:
             n = w = 0
@@ -108,14 +126,55 @@ class TimeMemory:
             if r:
                 proofs["month"].append(r)
 
-        # Per-(pair, time slot) strategy selection as history permits
+        # Per-(pair, weekday, 4h block) strategy selection as history permits.
+        # Uses fast causal scoring of proven + single-condition rules so slots fill
+        # even with a few hundred bars instead of requiring 200+ bars per month slot.
+        pair_slot_proofs = []
         if optimize:
-            for (pair, wd, hb, mo), slot_bars in pair_slot_bars.items():
-                if len(slot_bars) < MIN_SLOT_BARS:
+            for (pair, wd, hb), slot_bars in sorted(pair_slot_bars.items()):
+                n_bars = len(slot_bars)
+                if n_bars < MIN_SLOT_BARS:
                     continue
-                top = optimize_pair(slot_bars, self.payout)
-                if top:
-                    slot_strats.setdefault(pair, {})[f"{wd}:{hb}"] = top[0].to_dict()
+                arrs = BarArrays(slot_bars)
+                labels = arrs.labels
+                n = len(slot_bars)
+                cands = [pair_strategies[pair]] + top_by_pair.get(pair, [])
+                for cond in single_conds:
+                    cands.append(Strategy(cond, cond))
+                seen = set()
+                best = None
+                best_score = 0.005
+                best_stats = None
+                for cand in cands:
+                    if cand.spec in seen:
+                        continue
+                    seen.add(cand.spec)
+                    dirs = signal_dirs(cand, arrs)
+                    exp, wr, nsig = _score_rule(dirs, labels, 2, n, p)
+                    if nsig < 8 or wr <= 0.5 or exp <= 0:
+                        continue
+                    complexity = 0.003 * (1 + bool(cand.secondary) + bool(cand.filt))
+                    sc = exp * (nsig / (nsig + 20.0)) - complexity
+                    if sc > best_score:
+                        best_score = sc
+                        best = cand
+                        best_stats = (exp, wr, nsig)
+                if best is not None:
+                    d = best.to_dict()
+                    d["oos_win_rate"] = round(best_stats[1], 4)
+                    d["oos_expectancy"] = round(best_stats[0], 4)
+                    d["oos_signals"] = best_stats[2]
+                    d["score"] = round(best_score, 4)
+                    slot_strats.setdefault(pair, {})[f"{wd}:{hb}"] = d
+                    pair_slot_proofs.append({"pair": pair, "slot": f"{wd}:{hb}",
+                                             "label": slot_label(wd, hb, 1),
+                                             "strategy": best.spec,
+                                             "signals": best_stats[2],
+                                             "win_rate": round(best_stats[1], 4),
+                                             "expectancy": round(best_stats[0], 4),
+                                             "bars": n_bars})
+        pair_slot_proofs.sort(key=lambda x: (x["expectancy"], x["signals"]), reverse=True)
+        self.data["pair_slot_proofs"] = pair_slot_proofs[:600]
 
         self.data["slot_strategies"] = slot_strats
         self.data["proofs"] = proofs
@@ -190,4 +249,5 @@ class TimeMemory:
             "live_worst": list(reversed(live))[:5],
             "coverage": self.data.get("coverage", {}),
             "live_results_count": len(lr),
+            "pair_slot_proofs": self.data.get("pair_slot_proofs", [])[:60],
         }

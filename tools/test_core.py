@@ -352,6 +352,87 @@ class RegressionTests(unittest.TestCase):
         self.assertTrue(sc.cfg)
         self.assertFalse(sc.is_open("UNKNOWN_otc", 1798000000))
 
+    def test_learning_export_restore_roundtrip_and_no_secrets(self):
+        from tools.learning_export import build_bundle, restore_bundle, BUNDLE_VERSION
+        import csv
+        from core.candles import CandleStore, FIELDS
+        pair = "USDCOP_otc"
+        start = 1798000000
+        bars = []
+        p = 100.0
+        for i in range(180):
+            o = round(p, 5)
+            c = round(p + (0.03 if i % 2 == 0 else -0.02), 5)
+            bars.append(Candle(pair, start + (i + 1) * 60, o, max(o, c) + 0.01, min(o, c) - 0.01, c, 60))
+            p = c
+        store = CandleStore(os.path.join(self.tmp, "data", "candles"))
+        for b in bars:
+            store.append(b)
+        from core.strategy import Strategy, save_strategies
+        strat = Strategy("mom_1", "mom_1", win_rate=0.6, oos_win_rate=0.6,
+                         expectancy=0.1, oos_expectancy=0.1, oos_signals=40, score=0.2)
+        save_strategies(os.path.join(self.tmp, "config", "strategies.json"),
+                        {"payout": 85, "pairs": {pair: {"best": strat.to_dict()}}})
+        os.makedirs(os.path.join(self.tmp, "weights"), exist_ok=True)
+        with open(os.path.join(self.tmp, "weights", "live_weights.json"), "w", encoding="utf-8") as f:
+            json.dump({"updates": 1234, "pairs_seen": [pair], "rnd_secret": "rnd_SHOULD_NOT_APPEAR"}, f)
+        sig = os.path.join(self.tmp, "logs", "live_signals.csv")
+        os.makedirs(os.path.dirname(sig), exist_ok=True)
+        with open(sig, "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=("decision_ts", "trade_start", "trade_end", "pair",
+                                              "direction", "strategy", "score", "oos_win_rate",
+                                              "open", "close", "result"))
+            w.writeheader()
+            w.writerow({"decision_ts": start + 3000, "trade_start": start + 3030,
+                        "trade_end": start + 3090, "pair": pair, "direction": "UP",
+                        "strategy": "mom_1", "score": 0.2, "oos_win_rate": 0.6,
+                        "open": 100.0, "close": 100.5, "result": "WIN"})
+        bundle = build_bundle(self.tmp)
+        self.assertEqual(bundle["format"], BUNDLE_VERSION)
+        raw = json.dumps(bundle)
+        self.assertNotIn("rnd_", raw)
+        self.assertEqual(bundle["summary"]["signals"], 1)
+        self.assertEqual(bundle["summary"]["learning_updates"], 1234)
+        seed = tempfile.mkdtemp(prefix="cm_seed_")
+        try:
+            ap = restore_bundle(seed, bundle=bundle)
+            self.assertEqual(ap["weights"], 1234)
+            self.assertEqual(ap["candles"], len(bars))
+            self.assertEqual(ap["strategies"], 1)
+            self.assertGreaterEqual(ap["signals"], 1)
+            b2 = build_bundle(seed)
+            self.assertEqual(b2["summary"]["learning_updates"], 1234)
+            self.assertEqual(b2["summary"]["signals"], 1)
+            # idempotent second restore
+            ap2 = restore_bundle(seed, bundle=bundle)
+            self.assertEqual(ap2["weights"], 0)
+            self.assertEqual(ap2["candles"], 0)
+        finally:
+            shutil.rmtree(seed, ignore_errors=True)
+
+    def test_time_memory_fills_pair_time_slots_from_short_history(self):
+        from core.candles import Candle, CandleStore
+        from core.strategy import Strategy
+        from core.time_memory import TimeMemory
+        pair = "USDCOP_otc"
+        start = 1798000000
+        bars = []
+        p = 100.0
+        for i in range(300):
+            o = round(p, 5)
+            c = round(p + 0.02, 5)
+            bars.append(Candle(pair, start + (i + 1) * 60, o, c + 0.01, o - 0.01, c, 60))
+            p = c
+        store = CandleStore(os.path.join(self.tmp, "data", "candles"))
+        for b in bars:
+            store.append(b)
+        strat = Strategy("mom_1", "mom_1", win_rate=0.7, oos_win_rate=0.7,
+                         expectancy=0.2, oos_expectancy=0.2, oos_signals=40, score=0.3)
+        tm = TimeMemory(self.tmp)
+        tm.rebuild(store, {pair: strat}, optimize=True)
+        self.assertGreater(tm.data["coverage"]["pair_time_slots"], 0)
+        self.assertTrue(tm.data.get("pair_slot_proofs"))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

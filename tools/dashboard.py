@@ -1,17 +1,22 @@
 """Simple live website for the OTC currency bot (stdlib only, no dependencies).
 
-Serves dashboard/index.html and /api/state (read from status.json, no-store).
-Run standalone:  python tools/dashboard.py [--port 8765]
+Serves dashboard/index.html, /api/state, /api/export (full portable learning
+backup) and /api/import (merge-safe restore). Run standalone:
+    python tools/dashboard.py [--port 8765]
 """
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import http.server
 import json
 import os
 import threading
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MAX_IMPORT_BYTES = 60 * 1024 * 1024
+_export_cache: dict = {}
 
 
 def make_handler(root: str):
@@ -19,13 +24,22 @@ def make_handler(root: str):
         def log_message(self, fmt, *args):
             pass
 
-        def _send(self, code: int, body: bytes, ctype: str):
+        def _send(self, code: int, body: bytes, ctype: str, extra: dict | None = None):
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store, must-revalidate")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            for k, v in (extra or {}).items():
+                self.send_header(k, v)
             self.end_headers()
-            self.wfile.write(body)
+            if self.command != "OPTIONS":
+                self.wfile.write(body)
+
+        def do_OPTIONS(self):
+            self._send(204, b"", "text/plain; charset=utf-8")
 
         def do_GET(self):
             path = self.path.split("?")[0]
@@ -41,8 +55,59 @@ def make_handler(root: str):
                     with open(p, "rb") as f:
                         body = f.read()
                 self._send(200, body, "application/json; charset=utf-8")
+            elif path == "/api/export":
+                try:
+                    from tools.learning_export import build_bundle, BUNDLE_VERSION
+                    now = time.time()
+                    cached = _export_cache.get(root)
+                    if not cached or now - cached["ts"] > 45:
+                        bundle = build_bundle(root)
+                        raw = json.dumps(bundle, separators=(",", ":")).encode("utf-8")
+                        _export_cache[root] = {"ts": now, "raw": raw}
+                    else:
+                        raw = cached["raw"]
+                    day = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
+                    self._send(200, raw, "application/json; charset=utf-8", {
+                        "Content-Disposition": f'attachment; filename="candlemind-learning-{day}.json"',
+                        "X-CandleMind-Format": BUNDLE_VERSION,
+                    })
+                except Exception as e:
+                    body = json.dumps({"ok": False, "error": type(e).__name__}).encode()
+                    self._send(500, body, "application/json; charset=utf-8")
             else:
                 self._send(404, b"Not found", "text/plain; charset=utf-8")
+
+        def do_POST(self):
+            path = self.path.split("?")[0]
+            if path != "/api/import":
+                self._send(404, b"Not found", "text/plain; charset=utf-8")
+                return
+            try:
+                n = int(self.headers.get("Content-Length") or "0")
+            except ValueError:
+                n = 0
+            if n <= 0 or n > MAX_IMPORT_BYTES:
+                body = json.dumps({"ok": False, "error": "invalid backup size"}).encode()
+                self._send(400, body, "application/json; charset=utf-8")
+                return
+            chunks = []
+            left = n
+            while left > 0:
+                chunk = self.rfile.read(min(1024 * 1024, left))
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                left -= len(chunk)
+            try:
+                from tools.learning_export import restore_bundle
+                bundle = json.loads(b"".join(chunks).decode("utf-8"))
+                applied = restore_bundle(root, bundle=bundle)
+                _export_cache.pop(root, None)
+                body = json.dumps({"ok": True, "applied": applied}).encode()
+                self._send(200, body, "application/json; charset=utf-8")
+            except Exception as e:
+                body = json.dumps({"ok": False, "error": str(e)[:200]}).encode()
+                self._send(400, body, "application/json; charset=utf-8")
     return Handler
 
 

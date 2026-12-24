@@ -71,8 +71,10 @@ class GitHubStatusPublisher:
         self.path = str(self.cfg.get("status_path", "status_public.json")).strip()
         self.interval = int(self.cfg.get("interval_seconds", 240))
         self.candle_interval = int(self.cfg.get("candle_interval_seconds", 900))
+        self.bundle_interval = int(self.cfg.get("bundle_interval_seconds", 1800))
         self.last = 0
         self.last_candles = 0
+        self.last_bundle = 0
         self.last_error = ""
 
     def _load_cfg(self) -> dict:
@@ -128,6 +130,13 @@ class GitHubStatusPublisher:
                     try:
                         if self.publish_candles():
                             self.last_candles = now
+                    except Exception:
+                        pass
+                # full portable learning backup every ~30 min (survives bot deletion)
+                if now - self.last_bundle >= self.bundle_interval:
+                    try:
+                        if self.publish_learning_bundle():
+                            self.last_bundle = now
                     except Exception:
                         pass
                 return True
@@ -296,3 +305,16 @@ class GitHubStatusPublisher:
             return written > 0
         except Exception:
             return False
+
+    def publish_learning_bundle(self, candles_per_pair: int = 600) -> bool:
+        """Publish one complete portable learning backup to GitHub (secret-free)."""
+        if not self.enabled:
+            return False
+        from tools.learning_export import build_bundle
+        bundle = build_bundle(self.root, candles_per_pair=candles_per_pair)
+        raw = json.dumps(bundle, separators=(",", ":")).encode("utf-8")
+        if len(raw) > 8_000_000:
+            bundle.pop("candles_gz_b64", None)
+            bundle["summary"]["candles_truncated"] = True
+            raw = json.dumps(bundle, separators=(",", ":")).encode("utf-8")
+        return self._put_file("state/learning_export.json", raw, "bot full learning backup")

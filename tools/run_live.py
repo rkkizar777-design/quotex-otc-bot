@@ -106,6 +106,18 @@ def main():
             print("[boot] restored learned state from GitHub", flush=True)
     except Exception as e:
         print(f"[boot] learned-state restore skipped: {e}", flush=True)
+    # Optional seed for a brand-new bot: drop the downloaded backup file into
+    # state/import.json (or candlemind_backup.json in the project root) before boot.
+    try:
+        from tools.learning_export import restore_bundle
+        for cand in (os.path.join(ROOT, "state", "import.json"),
+                     os.path.join(ROOT, "candlemind_backup.json")):
+            if os.path.exists(cand):
+                applied = restore_bundle(ROOT, path=cand)
+                print(f"[boot] seeded from backup {os.path.basename(cand)}: {applied}", flush=True)
+                break
+    except Exception as e:
+        print(f"[boot] backup seed skipped: {type(e).__name__}: {e}", flush=True)
     engine = PrecisionSignalEngine(ROOT, on_event=on_event)
     engine.sync = MinimalSync(ROOT)
     engine.publisher = publisher

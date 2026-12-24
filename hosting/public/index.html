@@ -36,6 +36,9 @@
     .step{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px}
     .step .slabel{font-size:11px;color:var(--muted);text-transform:uppercase}
     .step .sval{margin-top:6px;font-size:13px;line-height:1.6}
+    .btn{display:inline-block;padding:10px 16px;border:0;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;margin-right:8px;margin-top:8px;background:#2563eb;color:#fff}
+    .btn.alt{background:#334155}
+    .btn:disabled{opacity:.55;cursor:wait}
   </style>
 </head>
 <body>
@@ -138,6 +141,19 @@
     </table>
   </div>
 
+  <div class="section card">
+    <h2 style="margin-top:0">⬇️ Save everything CandleMind learned (portable backup)</h2>
+    <div class="explain">One downloadable file holds the whole brain: every pair's best and alternative strategies, all candle-pattern fingerprints, the adaptive weights, best/worst times and days, every learned pair/time slot, all loss lessons, every real signal/win/loss, and the saved closed-candle history. <b>No passwords, tokens, or API keys are inside.</b></div>
+    <div>
+      <button class="btn" id="btnExport" type="button">⬇️ Download all learning (backup)</button>
+      <button class="btn alt" id="btnRestore" type="button">⬆️ Restore backup file</button>
+      <input type="file" id="fileImport" accept=".json,application/json" style="display:none" />
+    </div>
+    <div class="small" id="backupStats" style="margin-top:8px"></div>
+    <div class="small" id="backupMsg" style="margin-top:6px"></div>
+    <div class="small" style="margin-top:8px">To seed a brand-new bot: put the downloaded file at <code>state/import.json</code> in the new bot's folder before starting it — it will absorb all learning on boot. Or press "Restore backup file" above (merge-safe: it never deletes newer knowledge). To train your own trading AI, give it this same JSON file — it includes a readable <code>summary</code> plus all raw learned data.</div>
+  </div>
+
   <div class="small" style="margin-top:14px">Last update: <span id="lastUpdate">-</span> • This dashboard refreshes automatically every 2 seconds.</div>
 </div>
 <script>
@@ -166,6 +182,53 @@ function humanStrategy(spec){
 function dirText(d){ return d==='UP' ? 'CALL / UP' : d==='DOWN' ? 'PUT / DOWN' : d; }
 function simpleResult(r){ if(r==='WIN') return '<span class="good">WIN</span>'; if(r==='LOSS') return '<span class="bad">LOSS</span>'; return '<span class="warn">WAITING</span>'; }
 
+async function downloadBackup(){
+  const btn = document.getElementById('btnExport');
+  const msg = document.getElementById('backupMsg');
+  btn.disabled = true;
+  msg.textContent = 'Preparing full learning backup (this can take a few seconds)...';
+  try{
+    const r = await fetch('/api/export?t='+Date.now(), {cache:'no-store'});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const txt = await r.text();
+    const b = JSON.parse(txt);
+    const blob = new Blob([txt], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'candlemind-learning-' + String(b.created_at||'').slice(0,10) + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 5000);
+    const sm = b.summary||{};
+    msg.innerHTML = `<span class="good">Backup downloaded.</span> Contains ${sm.pairs_learned||0} pairs, ${sm.learning_updates||0} learning updates, ${sm.pattern_fingerprints||0} patterns, ${sm.time_slots_learned||0} pair/time slots, ${sm.signals||0} real signals.`;
+  }catch(e){
+    msg.innerHTML = `<span class="bad">Could not download backup:</span> ${String(e.message||e)}`;
+  }finally{ btn.disabled = false; }
+}
+
+async function restoreBackupFile(file){
+  const msg = document.getElementById('backupMsg');
+  msg.textContent = 'Restoring '+file.name+'...';
+  try{
+    const txt = await file.text();
+    const r = await fetch('/api/import', {method:'POST', headers:{'Content-Type':'application/json'}, body:txt});
+    const d = await r.json();
+    if(!r.ok || !d.ok) throw new Error(d.error || ('HTTP '+r.status));
+    const a = d.applied||{};
+    msg.innerHTML = `<span class="good">Restored safely.</span> New knowledge merged: ${a.time_slots||0} time slots, ${a.patterns||0} patterns, ${a.strategies||0} pair strategies, ${a.signals||0} signals, ${a.candles||0} candles, weights update ${a.weights||0}.`;
+    load();
+  }catch(e){
+    msg.innerHTML = `<span class="bad">Restore failed:</span> ${String(e.message||e)}`;
+  }
+}
+document.getElementById('btnExport').addEventListener('click', downloadBackup);
+document.getElementById('btnRestore').addEventListener('click', ()=>document.getElementById('fileImport').click());
+document.getElementById('fileImport').addEventListener('change', e=>{
+  const f = e.target.files && e.target.files[0];
+  if(f) restoreBackupFile(f);
+  e.target.value = '';
+});
+
 async function load(){
   try{
     const r = await fetch('/api/state?t='+Date.now(), {cache:'no-store'});
@@ -184,6 +247,7 @@ async function load(){
     document.getElementById('breakeven').textContent = `Needs about ${pct(s.breakeven||0)} to break even (because payout is ${s.payout||85}%).`;
     document.getElementById('learnUpdates').textContent = (s.learning && s.learning.updates) ?? 0;
     document.getElementById('lastUpdate').textContent = fmtTime(last);
+    document.getElementById('backupStats').textContent = `Included in backup: ${(s.learning && s.learning.updates)||0} learning updates, ${(s.patterns && (s.patterns.total||s.patterns.saved))||0} candle patterns, ${(s.memory && s.memory.coverage && s.memory.coverage.pair_time_slots)||0} learned pair/time slots, ${s.signals_total||0} real signals, ${(s.pairs||[]).length} pairs, and saved candle history.`;
 
     const pending = s.pending;
     const recent = s.recent || [];
@@ -193,7 +257,7 @@ async function load(){
     let nowText = '';
     nowText += running ? 'The bot is running right now. ' : 'The bot is not fresh right now. ';
     nowText += `It watches ${ (s.pairs||[]).length } pairs. `;
-    nowText += `It can send a signal only when it finds a good setup, and only 1 signal every ${Math.round((s.max_signal_gap_seconds||180)/60)} minutes. `;
+    nowText += `It can send a signal only when it finds a good setup, and only 1 signal every ${Math.round((s.max_signal_gap_seconds||240)/60)} minutes. `;
     nowText += `A signal is sent 30 seconds before the candle starts, then the result is checked after the 1-minute candle closes.`;
     document.getElementById('nowText').textContent = nowText;
 
