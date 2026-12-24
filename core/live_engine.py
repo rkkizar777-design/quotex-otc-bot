@@ -186,10 +186,17 @@ class PrecisionSignalEngine:
             if d == 0:
                 continue
             # strict edge gate: no random/weak signals
-            if strat.oos_signals < 20 or strat.oos_win_rate < (be + 0.02) or strat.oos_expectancy <= 0:
+            if strat.oos_signals < 25 or strat.oos_win_rate < (be + 0.05) or strat.oos_expectancy <= 0:
                 continue
             rank = strat.score + 0.15 * self.time_memory.pair_edge(pair)
-            if rank <= 0:
+            # avoid pairs that are currently performing badly live (after enough samples)
+            live = (self.time_memory.data.get("pair_stats", {}) or {}).get(pair, {})
+            live_n = int(live.get("wins", 0)) + int(live.get("losses", 0))
+            if live_n >= 20:
+                live_wr = live.get("wins", 0) / live_n
+                if live_wr < be:
+                    continue
+            if rank <= 0.02:
                 continue
             candidates.append((rank, pair, "UP" if d > 0 else "DOWN", strat, d))
         if not candidates:
@@ -197,7 +204,7 @@ class PrecisionSignalEngine:
         candidates.sort(key=lambda x: x[0], reverse=True)
         score, pair, direction, strat, d = candidates[0]
         # final confidence gate
-        if score < 0.05:
+        if score < 0.10:
             return None
         wd, hb, mo = slot_of(target_start)
         hist = self.store.history(pair)
