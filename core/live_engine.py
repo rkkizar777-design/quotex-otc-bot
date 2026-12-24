@@ -91,7 +91,21 @@ class PrecisionSignalEngine:
             if isinstance(rec, dict):
                 rec["blocked_until"] = 0
                 rec["streak"] = 0
-        self.time_memory.save()
+        # one-time stats reset requested by user (Telegram winrate reset)
+        if not self.time_memory.data.get("stats_reset_2026_12_25"):
+            self.rows = []
+            self.signals = 0
+            self.wins = 0
+            self.pending = None
+            try:
+                with open(self.results_path, "w", newline="", encoding="utf-8") as f:
+                    csv.DictWriter(f, fieldnames=SIGNAL_FIELDS, extrasaction="ignore").writeheader()
+            except Exception:
+                pass
+            self.time_memory.data["stats_reset_2026_12_25"] = True
+            self.time_memory.save()
+        else:
+            self.time_memory.save()
 
     def set_ticks(self, n: int) -> None:
         self.ticks = n
