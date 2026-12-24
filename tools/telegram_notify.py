@@ -195,6 +195,8 @@ def _header(ev: dict) -> list[str]:
 def format_signal(ev: dict, stats: dict | None = None) -> str:
     """Exact requested order: pair / M1 / entry time / direction."""
     lines = _header(ev)
+    lines.append(f"🧠 Strategy: {ev.get('strategy', '')}")
+    lines.append(f"📈 Predicted win rate: {float(ev.get('oos_win_rate', 0)) * 100:.1f}%")
     if stats:
         total = int(stats.get("wins", 0)) + int(stats.get("losses", 0))
         wr = float(stats.get("win_rate", 0)) * 100
