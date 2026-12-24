@@ -7,6 +7,7 @@ swallowed so the trading engine never stops.
 from __future__ import annotations
 
 import base64
+import gzip
 import json
 import os
 import re
@@ -69,7 +70,9 @@ class GitHubStatusPublisher:
         self.branch = str(self.cfg.get("branch", "main")).strip()
         self.path = str(self.cfg.get("status_path", "status_public.json")).strip()
         self.interval = int(self.cfg.get("interval_seconds", 240))
+        self.candle_interval = int(self.cfg.get("candle_interval_seconds", 900))
         self.last = 0
+        self.last_candles = 0
         self.last_error = ""
 
     def _load_cfg(self) -> dict:
@@ -120,6 +123,13 @@ class GitHubStatusPublisher:
                     self.publish_learned()
                 except Exception:
                     pass
+                # compact candle archive every ~15 min (protects history on ephemeral hosts)
+                if now - self.last_candles >= self.candle_interval:
+                    try:
+                        if self.publish_candles():
+                            self.last_candles = now
+                    except Exception:
+                        pass
                 return True
             self.last_error = "publish_failed"
             return False
@@ -152,7 +162,7 @@ class GitHubStatusPublisher:
             try:
                 import csv
                 rows = list(csv.DictReader(open(sig, newline="", encoding="utf-8")))
-                learned["signal_rows"] = rows[-200:]
+                learned["signal_rows"] = rows[-2000:]
             except Exception:
                 pass
         if not learned:
@@ -190,18 +200,99 @@ class GitHubStatusPublisher:
             if pm and not os.path.exists(os.path.join(self.root, "memory", "patterns.json")):
                 os.makedirs(os.path.join(self.root, "memory"), exist_ok=True)
                 json.dump(pm, open(os.path.join(self.root, "memory", "patterns.json"), "w", encoding="utf-8"))
-            # restore signal rows
+            # restore signal rows (full resolved history, not just last 200)
             rows = learned.get("signal_rows")
             sig = os.path.join(self.root, "logs", "live_signals.csv")
-            if rows and not os.path.exists(sig):
+            if rows:
                 os.makedirs(os.path.join(self.root, "logs"), exist_ok=True)
                 import csv
                 fields = ["decision_ts","trade_start","trade_end","pair","direction","strategy","score","oos_win_rate","open","close","result"]
-                with open(sig, "w", newline="", encoding="utf-8") as f:
-                    wri = csv.DictWriter(f, fieldnames=fields)
-                    wri.writeheader()
-                    for row in rows:
-                        wri.writerow({k: row.get(k, "") for k in fields})
+                existing = set()
+                if os.path.exists(sig):
+                    with open(sig, newline="", encoding="utf-8") as f:
+                        existing = {str(r.get("decision_ts")) for r in csv.DictReader(f)}
+                missing = [r for r in rows if str(r.get("decision_ts")) not in existing]
+                if missing:
+                    tmp = sig + ".tmp"
+                    with open(tmp, "w", newline="", encoding="utf-8") as f:
+                        wri = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
+                        wri.writeheader()
+                        for row in rows:
+                            wri.writerow({k: row.get(k, "") for k in fields})
+                    os.replace(tmp, sig)
+            self.load_candles()
             return True
+        except Exception:
+            return False
+
+    def publish_candles(self, per_pair: int = 240) -> bool:
+        """Publish a compact gzipped snapshot of recent closed candles per pair."""
+        if not self.enabled:
+            return False
+        from core.candles import CandleStore, safe_name
+        store = CandleStore(os.path.join(self.root, "data", "candles"))
+        snap = {}
+        for pair in sorted(self.strategies if hasattr(self, "strategies") else []):
+            rows = [[int(c.ts), c.open, c.high, c.low, c.close]
+                    for c in store.history(pair)[-per_pair:]]
+            if rows:
+                snap[pair] = rows
+        if not snap:
+            snap = {p: [[int(c.ts), c.open, c.high, c.low, c.close]
+                        for c in store.history(p)[-per_pair:]]
+                    for p in store.pairs()}
+        snap = {k: v for k, v in snap.items() if v}
+        if not snap:
+            return False
+        raw = json.dumps(snap, separators=(",", ":")).encode("utf-8")
+        content = base64.b64encode(gzip.compress(raw, compresslevel=6)).decode("ascii")
+        return self._put_file("state/candles.json.gz", content,
+                              "bot candle snapshot")
+
+    def load_candles(self) -> bool:
+        """Restore compact candle snapshot on fresh ephemeral boots (no data loss)."""
+        if not self.enabled:
+            return False
+        try:
+            from core.candles import FIELDS, safe_name
+            url = f"{API}/repos/{self.repo}/contents/state/candles.json.gz"
+            r = requests.get(url, headers=self._headers(), params={"ref": self.branch}, timeout=20)
+            if r.status_code != 200:
+                return False
+            b64 = r.json().get("content", "")
+            snap = json.loads(gzip.decompress(base64.b64decode(b64)).decode("utf-8"))
+            root = os.path.join(self.root, "data", "candles")
+            os.makedirs(root, exist_ok=True)
+            import csv
+            import datetime as dt
+            by_day: dict[tuple[str, str], dict[int, list]] = {}
+            for pair, rows in snap.items():
+                if not pair or not isinstance(rows, list):
+                    continue
+                for row in rows[-300:]:
+                    try:
+                        ts, o, h, l, c = int(row[0]), float(row[1]), float(row[2]), float(row[3]), float(row[4])
+                        if min(o, h, l, c) <= 0 or h < max(o, c) or l > min(o, c) or l > h:
+                            continue
+                        day = dt.datetime.fromtimestamp(ts, tz=dt.timezone.utc).strftime("%Y-%m-%d")
+                        by_day.setdefault((pair, day), {})[ts] = [pair, ts, o, h, l, c, 60]
+                    except (ValueError, TypeError, IndexError):
+                        continue
+            written = 0
+            for (pair, day), rows in by_day.items():
+                d = os.path.join(root, safe_name(pair))
+                os.makedirs(d, exist_ok=True)
+                p = os.path.join(d, f"{day}.csv")
+                if os.path.exists(p):
+                    continue  # never overwrite local fresh data
+                tmp = p + ".tmp"
+                with open(tmp, "w", newline="", encoding="utf-8") as f:
+                    w = csv.writer(f)
+                    w.writerow(FIELDS)
+                    for ts in sorted(rows):
+                        w.writerow(rows[ts])
+                os.replace(tmp, p)
+                written += 1
+            return written > 0
         except Exception:
             return False

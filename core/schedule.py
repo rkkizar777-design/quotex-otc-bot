@@ -20,7 +20,8 @@ class PairSchedule:
         self.cfg = {}
         if os.path.exists(path):
             try:
-                self.cfg = json.load(open(path, encoding="utf-8"))
+                with open(path, encoding="utf-8") as f:
+                self.cfg = json.load(f)
             except Exception:
                 self.cfg = {}
         self.tz = timezone(timedelta(hours=1))  # UTC+1
@@ -34,8 +35,8 @@ class PairSchedule:
             return True
         wins = self.windows.get(pair)
         if not wins:
-            # unknown pair: allow (but caller may still restrict)
-            return True
+            # unknown pair: fail closed so only configured OTC pairs can ever signal
+            return False
         dt = datetime.fromtimestamp(int(ts_utc), tz=timezone.utc).astimezone(self.tz)
         day = DAYS[dt.weekday()]
         minute = dt.hour * 60 + dt.minute

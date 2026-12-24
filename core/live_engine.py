@@ -53,9 +53,10 @@ class PrecisionSignalEngine:
         os.makedirs(os.path.dirname(self.results_path), exist_ok=True)
         if not os.path.exists(self.results_path):
             with open(self.results_path, "w", newline="", encoding="utf-8") as f:
-                csv.DictWriter(f, fieldnames=SIGNAL_FIELDS).writeheader()
+                csv.DictWriter(f, fieldnames=SIGNAL_FIELDS, extrasaction="ignore").writeheader()
         self.on_event = on_event
         self.pending: Optional[dict] = None
+        self.pending_ctx: dict = {}
         self.last_chart_candles = 0
         self.last_decision_ts = -10**9
         self.rows: List[dict] = []
@@ -72,6 +73,7 @@ class PrecisionSignalEngine:
         self.sync = None
         self.publisher = None
         self._last_rebuild = int(time.time())
+        self._needs_rebuild = False
         self._lock = threading.Lock()
 
         # Time-aware memory + proof ledger, and continuous adaptive weights
@@ -134,12 +136,29 @@ class PrecisionSignalEngine:
             "memory": self.time_memory.summary(),
             "patterns": {"pairs": len(getattr(self, "patterns", None).data) if getattr(self, "patterns", None) else 0,
                          "total": sum(len(v) for v in (self.patterns.data.values() if getattr(self, "patterns", None) else []))},
+            "mistakes": self._mistakes_summary(),
             "pair_schedule": pair_schedule,
             "supabase_status": (self.sync.status if self.sync else "disabled (local only)"),
             "supabase_rows_written": (self.sync.rows_written if self.sync else 0),
             "supabase_bytes_written": (self.sync.bytes_written if self.sync else 0),
             "last_update": self.last_update,
         }
+
+    def _mistakes_summary(self) -> dict:
+        """Top repeated loss causes learned from real signals (for the dashboard)."""
+        lessons = (self.time_memory.data.get("loss_lessons", {}) or {}) if getattr(self, "time_memory", None) else {}
+        causes: Dict[str, int] = {}
+        repeat_keys = 0
+        for rec in lessons.values():
+            if not isinstance(rec, dict):
+                continue
+            if int(rec.get("losses", 0)) >= 2 and int(rec.get("losses", 0)) > int(rec.get("wins", 0)):
+                repeat_keys += 1
+            for k, v in (rec.get("causes") or {}).items():
+                causes[k] = causes.get(k, 0) + int(v)
+        top = sorted(causes.items(), key=lambda kv: kv[1], reverse=True)[:8]
+        return {"unique_setups": len(lessons), "repeated_losing_setups": repeat_keys,
+                "top_causes": [{"cause": k, "count": v} for k, v in top]}
 
     def _write_status(self) -> None:
         self.last_update = int(time.time())
@@ -232,6 +251,7 @@ class PrecisionSignalEngine:
         if self.pending is not None or decision_ts - self.last_decision_ts < MIN_SIGNAL_GAP:
             return None
         candidates = []
+        ctx_map: Dict[str, dict] = {}
         be = 1.0 / (1.0 + self.payout / 100.0)
         wd, hb, mo = slot_of(target_start)
         for pair, default in self.strategies.items():
@@ -288,7 +308,8 @@ class PrecisionSignalEngine:
             if t5 == -d:
                 proof -= 1
             # learn from past losses: avoid same losing setup
-            loss_key = f"{pair}|{('UP' if d>0 else 'DOWN')}|{strat.spec}|{hb}"
+            direction = "UP" if d > 0 else "DOWN"
+            loss_key = f"{pair}|{direction}|{strat.spec}|{hb}"
             lesson = (self.time_memory.data.get('loss_lessons', {}) or {}).get(loss_key)
             if lesson:
                 lw = int(lesson.get('losses',0)); ww = int(lesson.get('wins',0))
@@ -299,6 +320,9 @@ class PrecisionSignalEngine:
             # reversal setups need extra proof
             spec = (strat.spec or "").lower()
             is_reversal = any(k in spec for k in ("_rev", "engulf", "hammer", "streak", "bb_10_1.5_rev", "bb_10_2.0_rev", "bb_20_1.5_rev", "bb_20_2.0_rev"))
+            ctx_map[pair] = {"t5": t5, "pdir": pdir, "pn": pn,
+                             "reversal": is_reversal, "proof": proof, "fallback": False,
+                             "loss_key": loss_key}
             if is_reversal and proof < 3:
                 continue
             if (not is_reversal) and proof < 2:
@@ -320,8 +344,9 @@ class PrecisionSignalEngine:
                 continue
             candidates.append((rank, pair, "UP" if d > 0 else "DOWN", strat, d))
         if not candidates:
-            # fallback: choose best available direction (no random), so bot still acts every 3 min
+            # fallback: choose best available direction (no random), still avoiding known losers
             fallback = []
+            lessons = self.time_memory.data.get('loss_lessons', {}) or {}
             for pair, default in self.strategies.items():
                 if not self.schedule.is_open(pair, decision_ts):
                     continue
@@ -332,13 +357,25 @@ class PrecisionSignalEngine:
                 d = strat.direction(BarArrays(hist), len(hist) - 1)
                 if d == 0:
                     continue
+                direction = "UP" if d > 0 else "DOWN"
+                loss_key = f"{pair}|{direction}|{strat.spec}|{hb}"
+                lesson = lessons.get(loss_key)
+                lw = int(lesson.get('losses', 0)) if isinstance(lesson, dict) else 0
+                ww = int(lesson.get('wins', 0)) if isinstance(lesson, dict) else 0
+                if lw >= 2 and lw > ww:
+                    continue  # repeated exact loser: do not repeat the same mistake
                 pdir, pconf, pn = self.patterns.score(pair, hist, n=5)
                 rank = strat.score + 0.1 * self.time_memory.pair_edge(pair)
                 if pn >= 8 and pdir == d:
                     rank += min(0.08, pconf)
                 if pn >= 8 and pdir == -d:
                     rank -= 0.05
-                fallback.append((rank, pair, "UP" if d > 0 else "DOWN", strat, d))
+                if lw >= 1 and lw > ww:
+                    rank -= 0.10
+                ctx_map[pair] = {"t5": self._trend_5m(hist), "pdir": pdir, "pn": pn,
+                                 "reversal": False, "proof": 0, "fallback": True,
+                                 "loss_key": loss_key}
+                fallback.append((rank, pair, direction, strat, d))
             if not fallback:
                 # last resort: momentum from last closed candles
                 for pair, default in self.strategies.items():
@@ -350,14 +387,18 @@ class PrecisionSignalEngine:
                     last = hist[-1]
                     d = 1 if last.close >= last.open else -1
                     strat = self.strategy_for(pair, decision_ts)
-                    fallback.append((strat.score, pair, "UP" if d > 0 else "DOWN", strat, d))
+                    direction = "UP" if d > 0 else "DOWN"
+                    ctx_map.setdefault(pair, {"t5": 0, "pdir": 0, "pn": 0,
+                                              "reversal": False, "proof": 0,
+                                              "fallback": True,
+                                              "loss_key": f"{pair}|{direction}|{strat.spec}|{hb}"})
+                    fallback.append((strat.score, pair, direction, strat, d))
             if not fallback:
                 return None
             fallback.sort(key=lambda x: x[0], reverse=True)
             candidates = [fallback[0]]
         candidates.sort(key=lambda x: x[0], reverse=True)
         score, pair, direction, strat, d = candidates[0]
-        hist = self.store.history(pair)
         signal = {
             "decision_ts": decision_ts,
             "trade_start": target_start,
@@ -370,11 +411,12 @@ class PrecisionSignalEngine:
             "open": "", "close": "", "result": "PENDING",
         }
         self.last_decision_ts = decision_ts
-        self.pending = signal
+        self.pending_ctx = ctx_map.get(pair, {})
+        self.pending = dict(signal)  # separate from self.rows so chart/ctx never pollute CSV
         with open(self.results_path, "a", newline="", encoding="utf-8") as f:
-            csv.DictWriter(f, fieldnames=SIGNAL_FIELDS).writerow(signal)
+            csv.DictWriter(f, fieldnames=SIGNAL_FIELDS, extrasaction="ignore").writerow(signal)
         self.rows.append(signal)
-        self._emit("signal", signal)
+        self._emit("signal", dict(signal))
         return signal
 
     def _learn_candle(self, candle: Candle) -> None:
@@ -408,13 +450,8 @@ class PrecisionSignalEngine:
             pass
         self._learn_candle(candle)
         now = int(time.time())
-        if now - self._last_rebuild >= REBUILD_EVERY:
-            self._last_rebuild = now
-            try:
-                self.time_memory.rebuild(self.store, self.strategies, optimize=True)
-                self.store.compact_old()
-            except Exception:
-                pass
+        if now - self._last_rebuild >= REBUILD_EVERY and not self._needs_rebuild:
+            self._needs_rebuild = True  # handled off the feed thread by housekeeping
         p = self.pending
         if p and p["pair"] == candle.pair and candle.ts == p["trade_end"]:
             try:
@@ -424,9 +461,15 @@ class PrecisionSignalEngine:
                 p["open"] = candle.open
                 p["close"] = candle.close
                 p["result"] = result
+                for row in reversed(self.rows):
+                    if str(row.get("decision_ts")) == str(p["decision_ts"]) and row.get("pair") == p["pair"]:
+                        row["open"] = p["open"]
+                        row["close"] = p["close"]
+                        row["result"] = result
+                        break
                 tmp = self.results_path + ".tmp"
                 with open(tmp, "w", newline="", encoding="utf-8") as f:
-                    w = csv.DictWriter(f, fieldnames=SIGNAL_FIELDS)
+                    w = csv.DictWriter(f, fieldnames=SIGNAL_FIELDS, extrasaction="ignore")
                     w.writeheader()
                     w.writerows(self.rows)
                 os.replace(tmp, self.results_path)
@@ -436,14 +479,34 @@ class PrecisionSignalEngine:
                     self.time_memory.record_live(p)
                 except Exception:
                     pass
-                # learn from loss: store cause context
+                # learn from loss: store exact setup + classified cause so we avoid repeating it
                 try:
-                    loss_key = f"{p['pair']}|{p['direction']}|{p.get('strategy','')}|{slot_of(int(p['trade_start']))[1]}"
+                    ctx = self.pending_ctx or {}
+                    loss_key = ctx.get("loss_key") or (
+                        f"{p['pair']}|{p['direction']}|{p.get('strategy','')}|{slot_of(int(p['trade_start']))[1]}"
+                    )
+                    d_int = 1 if direct_up else -1
+                    causes = []
+                    if ctx.get("fallback"):
+                        causes.append("no_proof_fallback")
+                    if ctx.get("t5") == -d_int:
+                        causes.append("against_5m_trend")
+                    if ctx.get("pdir") == -d_int and int(ctx.get("pn", 0)) >= 8:
+                        causes.append("against_pattern_memory")
+                    if ctx.get("reversal"):
+                        causes.append("weak_reversal")
+                    rng = max(float(candle.high) - float(candle.low), 1e-9)
+                    if abs(float(candle.close) - float(candle.open)) / rng < 0.15:
+                        causes.append("doji_result")
+                    cause = "+".join(causes) if causes else "normal_market_noise"
                     losses = self.time_memory.data.setdefault('loss_lessons', {})
-                    rec = losses.setdefault(loss_key, {'losses':0,'wins':0,'last':0})
+                    rec = losses.setdefault(loss_key, {'losses':0,'wins':0,'last':0,'causes':{},'last_cause':''})
                     if result == 'LOSS':
                         rec['losses'] += 1
                         rec['last'] = int(p['trade_end'])
+                        rec['last_cause'] = cause
+                        cs = rec.setdefault('causes', {})
+                        cs[cause] = int(cs.get(cause, 0)) + 1
                     else:
                         rec['wins'] += 1
                     if len(losses) > 3000:
@@ -465,10 +528,12 @@ class PrecisionSignalEngine:
                     p["chart_candles"] = rows[-5:]
                 except Exception:
                     p["chart_candles"] = [candle.row()]
+                p["ctx"] = self.pending_ctx or {}
                 self.last_chart_candles = len(p.get("chart_candles") or [])
             finally:
                 pending_ref = p
                 self.pending = None
+                self.pending_ctx = {}
                 self._emit("result", pending_ref)
 
     def scheduler(self, stop: threading.Event, feed=None) -> None:

@@ -256,5 +256,102 @@ class PrecisionTests(unittest.TestCase):
         self.assertTrue(os.path.exists(eng.status_path))
 
 
+class RegressionTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="cm_reg_")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_two_consecutive_results_keep_csv_clean_and_chart_candles(self):
+        from core.live_engine import PrecisionSignalEngine, SIGNAL_FIELDS, MIN_SIGNAL_GAP
+        from core.strategy import Strategy, save_strategies
+        self.assertEqual(MIN_SIGNAL_GAP, 240)
+        pair = "USDARS_otc"
+        start = 1798000000
+        bars = []
+        p = 100.0
+        for i in range(120):
+            o = round(p, 5)
+            c = round(p + 0.02, 5)
+            bars.append(Candle(pair, start + (i + 1) * 60, o, c + 0.01, o - 0.01, c, 60))
+            p = c
+        cfg = os.path.join(self.tmp, "config")
+        os.makedirs(cfg, exist_ok=True)
+        strat = Strategy("mom_1", "mom_1", win_rate=0.7, oos_win_rate=0.7,
+                         expectancy=0.2, oos_expectancy=0.2, oos_signals=50, score=0.3)
+        save_strategies(os.path.join(cfg, "strategies.json"),
+                        {"payout": 85, "pairs": {pair: {"best": strat.to_dict()}}})
+        events = []
+        eng = PrecisionSignalEngine(self.tmp, on_event=events.append)
+        eng.strategies = {pair: strat}
+        eng.store = CandleStore(os.path.join(self.tmp, "data", "candles"))
+        for b in bars:
+            eng.store.append(b)
+        eng.results_path = os.path.join(self.tmp, "logs", "live_signals.csv")
+        eng.status_path = os.path.join(self.tmp, "status.json")
+        os.makedirs(os.path.dirname(eng.results_path), exist_ok=True)
+        with open(eng.results_path, "w", newline="", encoding="utf-8") as f:
+            csv.DictWriter(f, fieldnames=SIGNAL_FIELDS, extrasaction="ignore").writeheader()
+        eng.rows = []
+        eng.signals = 0
+        eng.wins = 0
+        T = bars[-1].ts + 60
+        s1 = eng.evaluate_at(T - 30, T)
+        self.assertIsNotNone(s1)
+        c1 = Candle(pair, T + 60, p, p + 0.05, p - 0.01, p + 0.04, 60)
+        eng.on_candle(c1)
+        r1 = [e for e in events if e["type"] == "result"][-1]
+        self.assertEqual(r1["result"], "WIN")
+        self.assertEqual(len(r1.get("chart_candles") or []), 5)
+        self.assertEqual(int(r1["chart_candles"][-1]["ts"]), T + 60)
+        # second signal after 4 minutes
+        T2 = T + 240
+        s2 = eng.evaluate_at(T2 - 30, T2)
+        self.assertIsNotNone(s2)
+        p2 = float(c1.close)
+        c2 = Candle(pair, T2 + 60, p2, p2 + 0.01, p2 - 0.05, p2 - 0.04, 60)
+        eng.on_candle(c2)
+        r2 = [e for e in events if e["type"] == "result"][-1]
+        self.assertEqual(r2["result"], "LOSS")
+        self.assertEqual(len(r2.get("chart_candles") or []), 5)
+        self.assertEqual(eng.signals, 2)
+        self.assertEqual(eng.wins, 1)
+        self.assertEqual(eng.last_chart_candles, 5)
+        # CSV must contain exactly the declared fields and both resolved rows
+        with open(eng.results_path, newline="", encoding="utf-8") as f:
+            rd = csv.DictReader(f)
+            self.assertEqual(list(rd.fieldnames), list(SIGNAL_FIELDS))
+            rows = list(rd)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual([r["result"] for r in rows], ["WIN", "LOSS"])
+        lessons = eng.time_memory.data.get("loss_lessons", {})
+        self.assertTrue(lessons)
+        self.assertTrue(any(v.get("causes") for v in lessons.values()))
+
+    def test_pattern_fingerprint_alignment(self):
+        from core.pattern_memory import fingerprint, PatternMemory
+        start = 1798000000
+        bars = []
+        for i in range(8):
+            o = 10.0 + i
+            bars.append(Candle("EURUSD_otc", start + (i + 1) * 60, o, o + 0.5, o - 0.5, o + 0.4, 60))
+        # pattern of last 5 closed bars before target = bars[-5:]
+        self.assertEqual(fingerprint(bars, n=5), fingerprint(bars[-5:], n=5))
+        pm = PatternMemory(self.tmp)
+        for _ in range(10):
+            pm.record("EURUSD_otc", bars, n=5)  # outcome of bars[-1]
+        d, conf, n = pm.score("EURUSD_otc", bars[:-1], n=5)  # next target after bars[:-1]
+        self.assertEqual(d, 1)
+        self.assertGreaterEqual(n, 8)
+        self.assertGreaterEqual(conf, 0.0)
+
+    def test_schedule_fails_closed_for_unknown_pair(self):
+        from core.schedule import PairSchedule
+        sc = PairSchedule(os.path.join(os.path.dirname(os.path.dirname(__file__)), "."))
+        self.assertTrue(sc.cfg)
+        self.assertFalse(sc.is_open("UNKNOWN_otc", 1798000000))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

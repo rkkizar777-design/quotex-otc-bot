@@ -19,10 +19,14 @@ def _bucket(v: float, step: float) -> int:
 
 
 def fingerprint(bars: Sequence[Candle], n: int = 5) -> str:
-    """Compact fingerprint of last n closed candles (shape only, no raw price)."""
-    if len(bars) < n + 1:
+    """Compact fingerprint of the last n completed bars BEFORE the target candle.
+
+    Call with `bars[:-1]` when recording the outcome of `bars[-1]`, and with the
+    full closed history when scoring the next (not-yet-open) target candle.
+    """
+    if len(bars) < n:
         return ""
-    w = bars[-(n + 1):-1]  # last n completed bars before target
+    w = bars[-n:]
     out = []
     for c in w:
         body = c.close - c.open

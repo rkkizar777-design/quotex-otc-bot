@@ -285,7 +285,20 @@ async function load(){
     const goodPairs = pairRows.filter(x=>x.total>=10 && x.wr >= 0.55).slice(0,3);
     pat += `<div style="margin-top:8px"><b>Good pairs now:</b> ${goodPairs.length? goodPairs.map(x=>pairName(x.p)+' ('+pct(x.wr)+')').join(', ') : 'not enough data yet'}</div>`;
     pat += `<div><b>Bad pairs now:</b> ${badPairs.length? badPairs.map(x=>pairName(x.p)+' ('+pct(x.wr)+')').join(', ') : 'no clearly bad pair yet'}</div>`;
-    pat += `<div style="margin-top:8px"><b>Mistake rule:</b> if a pair/pattern starts losing a lot, the bot gives it less trust and can avoid it.</div>`;
+    const mk = s.mistakes || {};
+    const CAUSE_LABEL = {
+      'no_proof_fallback':'not enough proof (fallback choice)',
+      'against_5m_trend':'went against the 5-minute direction',
+      'against_pattern_memory':'went against remembered candle pattern',
+      'weak_reversal':'reversal without enough proof',
+      'doji_result':'result candle had almost no body',
+      'normal_market_noise':'normal 1-minute market noise'
+    };
+    pat += `<div style="margin-top:8px"><b>Mistake rule:</b> if a pair/direction/time starts losing again, the bot marks that setup and avoids repeating it.</div>`;
+    pat += `<div class="small"><b>Lessons saved:</b> ${mk.unique_setups||0} setups tracked, ${mk.repeated_losing_setups||0} repeated losing setups blocked.</div>`;
+    if((mk.top_causes||[]).length){
+      pat += `<div class="small" style="margin-top:6px"><b>Why losses happened most:</b> ${mk.top_causes.slice(0,4).map(c=>CAUSE_LABEL[c.cause]||c.cause).join('; ')}.</div>`;
+    }
     document.getElementById('patternsBox').innerHTML = pat;
 
     // recent table
@@ -318,10 +331,10 @@ async function load(){
       <div><b>Right now:</b> ${phase}</div>
       <div><b>What I see:</b> ${s.ticks||0} live price updates, ${s.candles_stored||0} saved candles, ${spairs.length} pairs.</div>
       <div><b>What I learned:</b> ${lastLearn} learning updates, ${patTotal} candle patterns remembered.</div>
-      <div><b>My rule:</b> no random signal. I only choose when strategy + time memory + pattern memory agree.</div>
+      <div><b>My rule:</b> no random signal. At least ${Math.round((s.max_signal_gap_seconds||240)/60)} minutes between signals, never two at once, only open OTC pairs.</div>
     `;
     const steps = [
-      ['1. See market', `Reading live 1-minute candles from XCharts for ${spairs.length} pairs.`],
+      ['1. See market', `Reading live 1-minute candles from XCharts for ${spairs.length} pairs, every few seconds.`],
       ['2. Check candles', `Using only closed candles. Saved candles: ${s.candles_stored||0}.`],
       ['3. Find pattern', `Remembered patterns: ${patTotal}. I compare last 4-5 candles with old patterns.`],
       ['4. Check time/day', `Learned time slots: ${(s.memory&&s.memory.coverage&&s.memory.coverage.pair_time_slots)||0}. I avoid bad times when possible.`],
@@ -338,11 +351,32 @@ async function load(){
       if(!ws.length) return 'Schedule not set';
       return ws.map(w=>`${(w.days||[]).join(', ')} ${w.start}-${w.end}`).join(' | ');
     }
+    function parseHM(s){ const [h,m]=String(s||'0:0').split(':').map(Number); return h*60+m; }
+    function nextOpenText(x, nowEpoch){
+      if(x.always_open) return 'Always open';
+      const base = Math.floor((nowEpoch + 3600)/86400)*86400 - 3600; // today's 00:00 UTC+1
+      let best = null;
+      for(const w of (x.windows||[])){
+        const st = parseHM(w.start);
+        for(let ahead=0; ahead<=8; ahead++){
+          const dayStart = base + ahead*86400;
+          const d = new Date((dayStart + 3600)*1000);
+          const dname = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getUTCDay()];
+          if(!(w.days||[]).includes(dname)) continue;
+          const t = dayStart + st*60;
+          if(t > nowEpoch && (best===null || t<best)) best = t;
+          break;
+        }
+      }
+      if(best===null) return 'No window found';
+      const mins = Math.ceil((best - nowEpoch)/60);
+      return mins>=60 ? `Opens in ${Math.floor(mins/60)}h ${mins%60}m` : `Opens in ${mins}m`;
+    }
     document.getElementById('scheduleTable').innerHTML = sched.length ? sched.map(x=>{
       const open = !!x.open;
       return `<tr>
         <td>${pairName(x.pair)}</td>
-        <td>${open?'<span class="good">OPEN now</span>':'<span class="bad">CLOSED now</span>'}</td>
+        <td>${open?'<span class="good">OPEN now</span>':`<span class="bad">CLOSED now</span> <span class="small">· ${nextOpenText(x, s.now||Math.floor(Date.now()/1000))}</span>`}</td>
         <td class="small">${fmtWindows(x)} <span class="muted">(UTC+1)</span></td>
       </tr>`;
     }).join('') : '<tr><td colspan="3" class="muted">No schedule data.</td></tr>';

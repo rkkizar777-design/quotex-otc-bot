@@ -162,6 +162,14 @@ def main():
                 if time.time() - boot > 300 and (time.time() - engine.last_update) > 420:
                     print("[supervisor] engine frozen; exiting for restart", flush=True)
                     os._exit(1)
+                if engine._needs_rebuild:
+                    engine._needs_rebuild = False
+                    try:
+                        engine.time_memory.rebuild(engine.store, engine.strategies, optimize=True)
+                        engine.last_update = int(time.time())
+                        print("[learn] rebuilt time/day proof memory and slot strategies", flush=True)
+                    except Exception as e:
+                        print(f"[learn] rebuild skipped: {e}", flush=True)
                 engine.store.compact_old()
             except Exception as e:
                 log_crash("housekeeping", e)
