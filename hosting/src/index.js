@@ -15,9 +15,10 @@ export default {
         return Response.json({ running: false, error: "STATE_URL not configured" }, { status: 503 });
       }
       try {
-        const r = await fetch(source, {
-          headers: { "user-agent": "otc-bot-worker" },
-          cf: { cacheTtl: 15, cacheEverything: true },
+        const bust = (source.includes("?") ? "&" : "?") + "t=" + Date.now();
+        const r = await fetch(source + bust, {
+          headers: { "user-agent": "otc-bot-worker", "cache-control": "no-cache", "pragma": "no-cache" },
+          cf: { cacheTtl: 0, cacheEverything: false },
         });
         const body = await r.text();
         return new Response(body, {

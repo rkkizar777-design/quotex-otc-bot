@@ -139,6 +139,13 @@ class GitHubStatusPublisher:
                     learned[name] = json.load(open(p, encoding="utf-8"))
                 except Exception:
                     pass
+        # avoid overwriting a better learned state with an empty one
+        w = learned.get("weights") or {}
+        if int(w.get("updates", 0)) <= 0 and not learned.get("signal_rows"):
+            # still allow if there is time memory with content
+            tm = learned.get("time_memory") or {}
+            if not tm.get("slot_strategies") and not tm.get("pair_stats"):
+                return False
         # include compact signal stats for continuity
         sig = os.path.join(self.root, "logs", "live_signals.csv")
         if os.path.exists(sig):
@@ -151,7 +158,6 @@ class GitHubStatusPublisher:
         if not learned:
             return False
         content = json.dumps(learned, separators=(",", ":")).encode("utf-8")
-        # keep small (under ~1MB)
         if len(content) > 900_000:
             learned.pop("signal_rows", None)
             content = json.dumps(learned, separators=(",", ":")).encode("utf-8")

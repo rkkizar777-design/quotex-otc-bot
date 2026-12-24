@@ -85,7 +85,7 @@ def _bootstrap_history(engine: PrecisionSignalEngine) -> None:
             pairs=need,
             tick_log="",
         )
-        feed.history_limit = 200
+        feed.history_limit = 400
         def _save(c): engine.store.append(c)
         feed._bootstrap(_save)
         feed.close()
