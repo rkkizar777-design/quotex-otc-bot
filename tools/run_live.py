@@ -29,7 +29,7 @@ from tools.supabase_minimal import MinimalSync
 from tools.github_publish import GitHubStatusPublisher
 from tools import telegram_notify
 
-PORT = int(os.environ.get("BOT_DASH_PORT", "8765"))
+PORT = int(os.environ.get("PORT") or os.environ.get("BOT_DASH_PORT") or "8765")
 CRASH_LOG = os.path.join(ROOT, "logs", "crash.log")
 restarts = {"feed": 0, "scheduler": 0, "dashboard": 0}
 engine_ref = {"obj": None}
