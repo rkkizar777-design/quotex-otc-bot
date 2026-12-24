@@ -1,22 +1,253 @@
 {
-  "generated_at": "2026-12-24T16:48:17Z",
+  "generated_at": "2026-12-24T17:09:06Z",
   "payout": 85.0,
   "expiry_seconds": 60,
   "signal_offset_seconds": -30,
   "max_signals_per_4min": 1,
   "pairs": {
+    "AUDCAD_otc": {
+      "best": {
+        "spec": "sma_10_30 AND bb_20_2.0_brk IF bb_10_2.0_rev",
+        "primary": "sma_10_30",
+        "secondary": "bb_20_2.0_brk",
+        "filter": "bb_10_2.0_rev",
+        "win_rate": 0.5,
+        "oos_win_rate": 0.6667,
+        "expectancy": -0.075,
+        "oos_expectancy": 0.2333,
+        "oos_signals": 36,
+        "score": 0.1678
+      },
+      "top": [
+        {
+          "spec": "sma_10_30 AND bb_20_2.0_brk IF bb_10_2.0_rev",
+          "primary": "sma_10_30",
+          "secondary": "bb_20_2.0_brk",
+          "filter": "bb_10_2.0_rev",
+          "win_rate": 0.5,
+          "oos_win_rate": 0.6667,
+          "expectancy": -0.075,
+          "oos_expectancy": 0.2333,
+          "oos_signals": 36,
+          "score": 0.1678
+        },
+        {
+          "spec": "sma_10_30 AND bb_20_2.0_brk IF bb_10_2.0_brk",
+          "primary": "sma_10_30",
+          "secondary": "bb_20_2.0_brk",
+          "filter": "bb_10_2.0_brk",
+          "win_rate": 0.5,
+          "oos_win_rate": 0.6667,
+          "expectancy": -0.075,
+          "oos_expectancy": 0.2333,
+          "oos_signals": 36,
+          "score": 0.1678
+        },
+        {
+          "spec": "sma_10_30 AND stoch_14_3_20_80 IF rsi_7_40_60_rev",
+          "primary": "sma_10_30",
+          "secondary": "stoch_14_3_20_80",
+          "filter": "rsi_7_40_60_rev",
+          "win_rate": 0.375,
+          "oos_win_rate": 0.614,
+          "expectancy": -0.3063,
+          "oos_expectancy": 0.136,
+          "oos_signals": 57,
+          "score": 0.1361
+        },
+        {
+          "spec": "sma_10_30 AND stoch_14_3_20_80 IF rsi_7_40_60_trend",
+          "primary": "sma_10_30",
+          "secondary": "stoch_14_3_20_80",
+          "filter": "rsi_7_40_60_trend",
+          "win_rate": 0.375,
+          "oos_win_rate": 0.614,
+          "expectancy": -0.3063,
+          "oos_expectancy": 0.136,
+          "oos_signals": 57,
+          "score": 0.1361
+        },
+        {
+          "spec": "rsi_14_30_70_trend AND bb_20_2.0_brk IF atrbrk_14_0.5",
+          "primary": "rsi_14_30_70_trend",
+          "secondary": "bb_20_2.0_brk",
+          "filter": "atrbrk_14_0.5",
+          "win_rate": 0.625,
+          "oos_win_rate": 0.6786,
+          "expectancy": 0.1562,
+          "oos_expectancy": 0.2554,
+          "oos_signals": 28,
+          "score": 0.1234
+        }
+      ],
+      "bars": 2000
+    },
+    "AUDCHF_otc": {
+      "best": {
+        "spec": "stoch_14_3_20_80 AND engulf IF mom_3",
+        "primary": "stoch_14_3_20_80",
+        "secondary": "engulf",
+        "filter": "mom_3",
+        "win_rate": 0.4634,
+        "oos_win_rate": 0.7209,
+        "expectancy": -0.1427,
+        "oos_expectancy": 0.3337,
+        "oos_signals": 43,
+        "score": 0.1857
+      },
+      "top": [
+        {
+          "spec": "stoch_14_3_20_80 AND engulf IF mom_3",
+          "primary": "stoch_14_3_20_80",
+          "secondary": "engulf",
+          "filter": "mom_3",
+          "win_rate": 0.4634,
+          "oos_win_rate": 0.7209,
+          "expectancy": -0.1427,
+          "oos_expectancy": 0.3337,
+          "oos_signals": 43,
+          "score": 0.1857
+        },
+        {
+          "spec": "stoch_14_3_20_80 AND engulf IF mom_2",
+          "primary": "stoch_14_3_20_80",
+          "secondary": "engulf",
+          "filter": "mom_2",
+          "win_rate": 0.4615,
+          "oos_win_rate": 0.7143,
+          "expectancy": -0.1462,
+          "oos_expectancy": 0.3214,
+          "oos_signals": 42,
+          "score": 0.1803
+        },
+        {
+          "spec": "stoch_14_3_20_80 AND engulf",
+          "primary": "stoch_14_3_20_80",
+          "secondary": "engulf",
+          "filter": "",
+          "win_rate": 0.4524,
+          "oos_win_rate": 0.7045,
+          "expectancy": -0.1631,
+          "oos_expectancy": 0.3034,
+          "oos_signals": 44,
+          "score": 0.1695
+        },
+        {
+          "spec": "stoch_14_3_20_80 AND engulf IF mom_1",
+          "primary": "stoch_14_3_20_80",
+          "secondary": "engulf",
+          "filter": "mom_1",
+          "win_rate": 0.4524,
+          "oos_win_rate": 0.7045,
+          "expectancy": -0.1631,
+          "oos_expectancy": 0.3034,
+          "oos_signals": 44,
+          "score": 0.1635
+        },
+        {
+          "spec": "stoch_14_3_20_80 AND engulf IF mom_5",
+          "primary": "stoch_14_3_20_80",
+          "secondary": "engulf",
+          "filter": "mom_5",
+          "win_rate": 0.439,
+          "oos_win_rate": 0.7045,
+          "expectancy": -0.1878,
+          "oos_expectancy": 0.3034,
+          "oos_signals": 44,
+          "score": 0.1635
+        }
+      ],
+      "bars": 2000
+    },
+    "AUDJPY_otc": {
+      "best": {
+        "spec": "bb_10_2.0_brk AND streak_3 IF bb_20_1.5_rev",
+        "primary": "bb_10_2.0_brk",
+        "secondary": "streak_3",
+        "filter": "bb_20_1.5_rev",
+        "win_rate": 0.5789,
+        "oos_win_rate": 0.6774,
+        "expectancy": 0.0711,
+        "oos_expectancy": 0.2532,
+        "oos_signals": 31,
+        "score": 0.1536
+      },
+      "top": [
+        {
+          "spec": "bb_10_2.0_brk AND streak_3 IF bb_20_1.5_rev",
+          "primary": "bb_10_2.0_brk",
+          "secondary": "streak_3",
+          "filter": "bb_20_1.5_rev",
+          "win_rate": 0.5789,
+          "oos_win_rate": 0.6774,
+          "expectancy": 0.0711,
+          "oos_expectancy": 0.2532,
+          "oos_signals": 31,
+          "score": 0.1536
+        },
+        {
+          "spec": "bb_10_2.0_brk AND streak_3 IF bb_20_1.5_brk",
+          "primary": "bb_10_2.0_brk",
+          "secondary": "streak_3",
+          "filter": "bb_20_1.5_brk",
+          "win_rate": 0.5789,
+          "oos_win_rate": 0.6774,
+          "expectancy": 0.0711,
+          "oos_expectancy": 0.2532,
+          "oos_signals": 31,
+          "score": 0.1536
+        },
+        {
+          "spec": "sma_5_20 AND bb_10_1.5_rev IF rsi_7_40_60_rev",
+          "primary": "sma_5_20",
+          "secondary": "bb_10_1.5_rev",
+          "filter": "rsi_7_40_60_rev",
+          "win_rate": 0.475,
+          "oos_win_rate": 0.6458,
+          "expectancy": -0.1213,
+          "oos_expectancy": 0.1948,
+          "oos_signals": 48,
+          "score": 0.1268
+        },
+        {
+          "spec": "sma_5_20 AND bb_10_1.5_rev IF rsi_7_40_60_trend",
+          "primary": "sma_5_20",
+          "secondary": "bb_10_1.5_rev",
+          "filter": "rsi_7_40_60_trend",
+          "win_rate": 0.475,
+          "oos_win_rate": 0.6458,
+          "expectancy": -0.1213,
+          "oos_expectancy": 0.1948,
+          "oos_signals": 48,
+          "score": 0.1268
+        },
+        {
+          "spec": "bb_10_2.0_brk AND streak_3 IF rsi_14_40_60_rev",
+          "primary": "bb_10_2.0_brk",
+          "secondary": "streak_3",
+          "filter": "rsi_14_40_60_rev",
+          "win_rate": 0.6,
+          "oos_win_rate": 0.6667,
+          "expectancy": 0.11,
+          "oos_expectancy": 0.2333,
+          "oos_signals": 27,
+          "score": 0.1264
+        }
+      ],
+      "bars": 2000
+    },
     "AUDNZD_otc": {
       "best": {
         "spec": "mom_5 AND rsi_7_40_60_rev",
         "primary": "mom_5",
         "secondary": "rsi_7_40_60_rev",
         "filter": "",
-        "win_rate": 0.5278,
-        "oos_win_rate": 0.7778,
-        "expectancy": -0.0236,
-        "oos_expectancy": 0.4389,
-        "oos_signals": 27,
-        "score": 0.3191
+        "win_rate": 0.5,
+        "oos_win_rate": 0.7857,
+        "expectancy": -0.075,
+        "oos_expectancy": 0.4536,
+        "oos_signals": 28,
+        "score": 0.3325
       },
       "top": [
         {
@@ -24,137 +255,753 @@
           "primary": "mom_5",
           "secondary": "rsi_7_40_60_rev",
           "filter": "",
-          "win_rate": 0.5278,
-          "oos_win_rate": 0.7778,
-          "expectancy": -0.0236,
-          "oos_expectancy": 0.4389,
-          "oos_signals": 27,
-          "score": 0.3191
+          "win_rate": 0.5,
+          "oos_win_rate": 0.7857,
+          "expectancy": -0.075,
+          "oos_expectancy": 0.4536,
+          "oos_signals": 28,
+          "score": 0.3325
         },
         {
           "spec": "mom_5 AND rsi_7_40_60_rev IF mom_1",
           "primary": "mom_5",
           "secondary": "rsi_7_40_60_rev",
           "filter": "mom_1",
-          "win_rate": 0.5143,
-          "oos_win_rate": 0.7778,
-          "expectancy": -0.0486,
-          "oos_expectancy": 0.4389,
-          "oos_signals": 27,
-          "score": 0.3131
+          "win_rate": 0.4857,
+          "oos_win_rate": 0.7857,
+          "expectancy": -0.1014,
+          "oos_expectancy": 0.4536,
+          "oos_signals": 28,
+          "score": 0.3265
         },
         {
           "spec": "mom_5 AND rsi_7_40_60_rev IF mom_2",
           "primary": "mom_5",
           "secondary": "rsi_7_40_60_rev",
           "filter": "mom_2",
-          "win_rate": 0.5278,
-          "oos_win_rate": 0.7778,
-          "expectancy": -0.0236,
-          "oos_expectancy": 0.4389,
-          "oos_signals": 27,
-          "score": 0.3131
+          "win_rate": 0.5,
+          "oos_win_rate": 0.7857,
+          "expectancy": -0.075,
+          "oos_expectancy": 0.4536,
+          "oos_signals": 28,
+          "score": 0.3265
         },
         {
           "spec": "mom_5 AND rsi_7_40_60_rev IF mom_3",
           "primary": "mom_5",
           "secondary": "rsi_7_40_60_rev",
           "filter": "mom_3",
-          "win_rate": 0.5278,
-          "oos_win_rate": 0.7778,
-          "expectancy": -0.0236,
-          "oos_expectancy": 0.4389,
-          "oos_signals": 27,
-          "score": 0.3131
+          "win_rate": 0.5,
+          "oos_win_rate": 0.7857,
+          "expectancy": -0.075,
+          "oos_expectancy": 0.4536,
+          "oos_signals": 28,
+          "score": 0.3265
         },
         {
           "spec": "mom_5 AND rsi_7_40_60_rev IF mom_8",
           "primary": "mom_5",
           "secondary": "rsi_7_40_60_rev",
           "filter": "mom_8",
-          "win_rate": 0.5278,
-          "oos_win_rate": 0.7778,
-          "expectancy": -0.0236,
-          "oos_expectancy": 0.4389,
-          "oos_signals": 27,
-          "score": 0.3131
+          "win_rate": 0.5,
+          "oos_win_rate": 0.7857,
+          "expectancy": -0.075,
+          "oos_expectancy": 0.4536,
+          "oos_signals": 28,
+          "score": 0.3265
+        }
+      ],
+      "bars": 2000
+    },
+    "AUDUSD_otc": {
+      "best": {
+        "spec": "mom_5 AND inside IF mom_1",
+        "primary": "mom_5",
+        "secondary": "inside",
+        "filter": "mom_1",
+        "win_rate": 0.5238,
+        "oos_win_rate": 0.7941,
+        "expectancy": -0.031,
+        "oos_expectancy": 0.4691,
+        "oos_signals": 34,
+        "score": 0.3203
+      },
+      "top": [
+        {
+          "spec": "mom_5 AND inside IF mom_1",
+          "primary": "mom_5",
+          "secondary": "inside",
+          "filter": "mom_1",
+          "win_rate": 0.5238,
+          "oos_win_rate": 0.7941,
+          "expectancy": -0.031,
+          "oos_expectancy": 0.4691,
+          "oos_signals": 34,
+          "score": 0.3203
+        },
+        {
+          "spec": "mom_5 AND inside IF mom_2",
+          "primary": "mom_5",
+          "secondary": "inside",
+          "filter": "mom_2",
+          "win_rate": 0.5227,
+          "oos_win_rate": 0.7879,
+          "expectancy": -0.033,
+          "oos_expectancy": 0.4576,
+          "oos_signals": 33,
+          "score": 0.3153
+        },
+        {
+          "spec": "mom_5 AND inside",
+          "primary": "mom_5",
+          "secondary": "inside",
+          "filter": "",
+          "win_rate": 0.5227,
+          "oos_win_rate": 0.7714,
+          "expectancy": -0.033,
+          "oos_expectancy": 0.4271,
+          "oos_signals": 35,
+          "score": 0.305
+        },
+        {
+          "spec": "mom_5 AND inside IF mom_3",
+          "primary": "mom_5",
+          "secondary": "inside",
+          "filter": "mom_3",
+          "win_rate": 0.5227,
+          "oos_win_rate": 0.7714,
+          "expectancy": -0.033,
+          "oos_expectancy": 0.4271,
+          "oos_signals": 35,
+          "score": 0.299
+        },
+        {
+          "spec": "mom_5 AND inside IF mom_8",
+          "primary": "mom_5",
+          "secondary": "inside",
+          "filter": "mom_8",
+          "win_rate": 0.5227,
+          "oos_win_rate": 0.7714,
+          "expectancy": -0.033,
+          "oos_expectancy": 0.4271,
+          "oos_signals": 35,
+          "score": 0.299
         }
       ],
       "bars": 2000
     },
     "BRLUSD_otc": {
       "best": {
-        "spec": "rsi_14_40_60_rev AND bb_10_2.0_rev IF streak_3",
-        "primary": "rsi_14_40_60_rev",
-        "secondary": "bb_10_2.0_rev",
-        "filter": "streak_3",
-        "win_rate": 0.7714,
-        "oos_win_rate": 0.7241,
-        "expectancy": 0.4271,
-        "oos_expectancy": 0.3397,
-        "oos_signals": 29,
-        "score": 0.1814
+        "spec": "slope_10 AND range_15 IF mom_5",
+        "primary": "slope_10",
+        "secondary": "range_15",
+        "filter": "mom_5",
+        "win_rate": 0.463,
+        "oos_win_rate": 0.6818,
+        "expectancy": -0.1435,
+        "oos_expectancy": 0.2614,
+        "oos_signals": 44,
+        "score": 0.1815
       },
       "top": [
-        {
-          "spec": "rsi_14_40_60_rev AND bb_10_2.0_rev IF streak_3",
-          "primary": "rsi_14_40_60_rev",
-          "secondary": "bb_10_2.0_rev",
-          "filter": "streak_3",
-          "win_rate": 0.7714,
-          "oos_win_rate": 0.7241,
-          "expectancy": 0.4271,
-          "oos_expectancy": 0.3397,
-          "oos_signals": 29,
-          "score": 0.1814
-        },
-        {
-          "spec": "bb_10_2.0_rev AND stoch_14_3_20_80 IF streak_2",
-          "primary": "bb_10_2.0_rev",
-          "secondary": "stoch_14_3_20_80",
-          "filter": "streak_2",
-          "win_rate": 0.6757,
-          "oos_win_rate": 0.7188,
-          "expectancy": 0.25,
-          "oos_expectancy": 0.3297,
-          "oos_signals": 32,
-          "score": 0.1748
-        },
         {
           "spec": "slope_10 AND range_15 IF mom_5",
           "primary": "slope_10",
           "secondary": "range_15",
           "filter": "mom_5",
-          "win_rate": 0.4444,
-          "oos_win_rate": 0.6739,
-          "expectancy": -0.1778,
-          "oos_expectancy": 0.2467,
-          "oos_signals": 46,
-          "score": 0.1732
+          "win_rate": 0.463,
+          "oos_win_rate": 0.6818,
+          "expectancy": -0.1435,
+          "oos_expectancy": 0.2614,
+          "oos_signals": 44,
+          "score": 0.1815
         },
         {
           "spec": "slope_10 AND range_15 IF mom_8",
           "primary": "slope_10",
           "secondary": "range_15",
           "filter": "mom_8",
-          "win_rate": 0.4259,
-          "oos_win_rate": 0.6739,
-          "expectancy": -0.212,
-          "oos_expectancy": 0.2467,
-          "oos_signals": 46,
-          "score": 0.1732
+          "win_rate": 0.4444,
+          "oos_win_rate": 0.6818,
+          "expectancy": -0.1778,
+          "oos_expectancy": 0.2614,
+          "oos_signals": 44,
+          "score": 0.1815
         },
         {
-          "spec": "bb_10_2.0_rev AND stoch_14_3_20_80",
+          "spec": "slope_10 AND range_15",
+          "primary": "slope_10",
+          "secondary": "range_15",
+          "filter": "",
+          "win_rate": 0.4545,
+          "oos_win_rate": 0.6667,
+          "expectancy": -0.1591,
+          "oos_expectancy": 0.2333,
+          "oos_signals": 45,
+          "score": 0.1689
+        },
+        {
+          "spec": "slope_10 AND range_15 IF mom_1",
+          "primary": "slope_10",
+          "secondary": "range_15",
+          "filter": "mom_1",
+          "win_rate": 0.4444,
+          "oos_win_rate": 0.6667,
+          "expectancy": -0.1778,
+          "oos_expectancy": 0.2333,
+          "oos_signals": 45,
+          "score": 0.1629
+        },
+        {
+          "spec": "slope_10 AND range_15 IF mom_2",
+          "primary": "slope_10",
+          "secondary": "range_15",
+          "filter": "mom_2",
+          "win_rate": 0.4545,
+          "oos_win_rate": 0.6667,
+          "expectancy": -0.1591,
+          "oos_expectancy": 0.2333,
+          "oos_signals": 45,
+          "score": 0.1629
+        }
+      ],
+      "bars": 2000
+    },
+    "CADJPY_otc": {
+      "best": {
+        "spec": "rsi_7_40_60_rev AND slope_20 IF streak_3",
+        "primary": "rsi_7_40_60_rev",
+        "secondary": "slope_20",
+        "filter": "streak_3",
+        "win_rate": 0.4909,
+        "oos_win_rate": 0.6765,
+        "expectancy": -0.0918,
+        "oos_expectancy": 0.2515,
+        "oos_signals": 34,
+        "score": 0.1628
+      },
+      "top": [
+        {
+          "spec": "rsi_7_40_60_rev AND slope_20 IF streak_3",
+          "primary": "rsi_7_40_60_rev",
+          "secondary": "slope_20",
+          "filter": "streak_3",
+          "win_rate": 0.4909,
+          "oos_win_rate": 0.6765,
+          "expectancy": -0.0918,
+          "oos_expectancy": 0.2515,
+          "oos_signals": 34,
+          "score": 0.1628
+        },
+        {
+          "spec": "ema_8_21 AND rsi_7_40_60_rev IF atrbrk_14_0.5",
+          "primary": "ema_8_21",
+          "secondary": "rsi_7_40_60_rev",
+          "filter": "atrbrk_14_0.5",
+          "win_rate": 0.5106,
+          "oos_win_rate": 0.6538,
+          "expectancy": -0.0553,
+          "oos_expectancy": 0.2096,
+          "oos_signals": 26,
+          "score": 0.1466
+        },
+        {
+          "spec": "sma_10_30 AND stoch_14_3_20_80 IF streak_2",
+          "primary": "sma_10_30",
+          "secondary": "stoch_14_3_20_80",
+          "filter": "streak_2",
+          "win_rate": 0.62,
+          "oos_win_rate": 0.6429,
+          "expectancy": 0.147,
+          "oos_expectancy": 0.1893,
+          "oos_signals": 28,
+          "score": 0.1367
+        },
+        {
+          "spec": "sma_10_30 AND bb_10_1.5_rev IF emacross_5_13",
+          "primary": "sma_10_30",
+          "secondary": "bb_10_1.5_rev",
+          "filter": "emacross_5_13",
+          "win_rate": 0.5,
+          "oos_win_rate": 0.6154,
+          "expectancy": -0.075,
+          "oos_expectancy": 0.1385,
+          "oos_signals": 26,
+          "score": 0.1319
+        },
+        {
+          "spec": "bb_10_1.5_rev AND slope_20 IF streak_2",
+          "primary": "bb_10_1.5_rev",
+          "secondary": "slope_20",
+          "filter": "streak_2",
+          "win_rate": 0.4444,
+          "oos_win_rate": 0.6346,
+          "expectancy": -0.1778,
+          "oos_expectancy": 0.174,
+          "oos_signals": 52,
+          "score": 0.1274
+        }
+      ],
+      "bars": 2000
+    },
+    "CHFJPY_otc": {
+      "best": {
+        "spec": "macd_8_21_5 AND stoch_14_3_20_80 IF rsi_14_40_60_rev",
+        "primary": "macd_8_21_5",
+        "secondary": "stoch_14_3_20_80",
+        "filter": "rsi_14_40_60_rev",
+        "win_rate": 0.5185,
+        "oos_win_rate": 0.5652,
+        "expectancy": -0.0407,
+        "oos_expectancy": 0.0457,
+        "oos_signals": 46,
+        "score": 0.1976
+      },
+      "top": [
+        {
+          "spec": "macd_8_21_5 AND stoch_14_3_20_80 IF rsi_14_40_60_rev",
+          "primary": "macd_8_21_5",
+          "secondary": "stoch_14_3_20_80",
+          "filter": "rsi_14_40_60_rev",
+          "win_rate": 0.5185,
+          "oos_win_rate": 0.5652,
+          "expectancy": -0.0407,
+          "oos_expectancy": 0.0457,
+          "oos_signals": 46,
+          "score": 0.1976
+        },
+        {
+          "spec": "macd_8_21_5 AND stoch_14_3_20_80 IF rsi_14_40_60_trend",
+          "primary": "macd_8_21_5",
+          "secondary": "stoch_14_3_20_80",
+          "filter": "rsi_14_40_60_trend",
+          "win_rate": 0.5185,
+          "oos_win_rate": 0.5652,
+          "expectancy": -0.0407,
+          "oos_expectancy": 0.0457,
+          "oos_signals": 46,
+          "score": 0.1976
+        },
+        {
+          "spec": "ema_12_26 AND bb_10_2.0_brk IF streak_3",
+          "primary": "ema_12_26",
+          "secondary": "bb_10_2.0_brk",
+          "filter": "streak_3",
+          "win_rate": 0.5714,
+          "oos_win_rate": 0.68,
+          "expectancy": 0.0571,
+          "oos_expectancy": 0.258,
+          "oos_signals": 25,
+          "score": 0.1759
+        },
+        {
+          "spec": "rsi_14_40_60_rev AND macd_8_21_5 IF stoch_14_3_20_80",
+          "primary": "rsi_14_40_60_rev",
+          "secondary": "macd_8_21_5",
+          "filter": "stoch_14_3_20_80",
+          "win_rate": 0.5185,
+          "oos_win_rate": 0.5294,
+          "expectancy": -0.0407,
+          "oos_expectancy": -0.0206,
+          "oos_signals": 51,
+          "score": 0.1733
+        },
+        {
+          "spec": "macd_8_21_5 AND stoch_14_3_20_80 IF range_15",
+          "primary": "macd_8_21_5",
+          "secondary": "stoch_14_3_20_80",
+          "filter": "range_15",
+          "win_rate": 0.5294,
+          "oos_win_rate": 0.5435,
+          "expectancy": -0.0206,
+          "oos_expectancy": 0.0054,
+          "oos_signals": 46,
+          "score": 0.1715
+        }
+      ],
+      "bars": 2000
+    },
+    "EURAUD_otc": {
+      "best": {
+        "spec": "rsi_14_40_60_rev AND macd_12_26_9 IF range_15",
+        "primary": "rsi_14_40_60_rev",
+        "secondary": "macd_12_26_9",
+        "filter": "range_15",
+        "win_rate": 0.4231,
+        "oos_win_rate": 0.72,
+        "expectancy": -0.2173,
+        "oos_expectancy": 0.332,
+        "oos_signals": 25,
+        "score": 0.2354
+      },
+      "top": [
+        {
+          "spec": "rsi_14_40_60_rev AND macd_12_26_9 IF range_15",
+          "primary": "rsi_14_40_60_rev",
+          "secondary": "macd_12_26_9",
+          "filter": "range_15",
+          "win_rate": 0.4231,
+          "oos_win_rate": 0.72,
+          "expectancy": -0.2173,
+          "oos_expectancy": 0.332,
+          "oos_signals": 25,
+          "score": 0.2354
+        },
+        {
+          "spec": "rsi_14_30_70_rev",
+          "primary": "rsi_14_30_70_rev",
+          "secondary": "",
+          "filter": "",
+          "win_rate": 0.4747,
+          "oos_win_rate": 0.6053,
+          "expectancy": -0.1217,
+          "oos_expectancy": 0.1197,
+          "oos_signals": 38,
+          "score": 0.1983
+        },
+        {
+          "spec": "rsi_14_30_70_rev AND bb_20_1.5_rev",
+          "primary": "rsi_14_30_70_rev",
+          "secondary": "bb_20_1.5_rev",
+          "filter": "",
+          "win_rate": 0.4805,
+          "oos_win_rate": 0.6429,
+          "expectancy": -0.111,
+          "oos_expectancy": 0.1893,
+          "oos_signals": 28,
+          "score": 0.1942
+        },
+        {
+          "spec": "rsi_14_30_70_rev IF bb_20_1.5_rev",
+          "primary": "rsi_14_30_70_rev",
+          "secondary": "",
+          "filter": "bb_20_1.5_rev",
+          "win_rate": 0.4805,
+          "oos_win_rate": 0.6429,
+          "expectancy": -0.111,
+          "oos_expectancy": 0.1893,
+          "oos_signals": 28,
+          "score": 0.1942
+        },
+        {
+          "spec": "rsi_14_30_70_rev IF bb_20_1.5_brk",
+          "primary": "rsi_14_30_70_rev",
+          "secondary": "",
+          "filter": "bb_20_1.5_brk",
+          "win_rate": 0.4805,
+          "oos_win_rate": 0.6429,
+          "expectancy": -0.111,
+          "oos_expectancy": 0.1893,
+          "oos_signals": 28,
+          "score": 0.1942
+        }
+      ],
+      "bars": 2000
+    },
+    "EURCAD_otc": {
+      "best": {
+        "spec": "emacross_5_13 IF range_15",
+        "primary": "emacross_5_13",
+        "secondary": "",
+        "filter": "range_15",
+        "win_rate": 0.5385,
+        "oos_win_rate": 0.775,
+        "expectancy": -0.0038,
+        "oos_expectancy": 0.4337,
+        "oos_signals": 40,
+        "score": 0.3042
+      },
+      "top": [
+        {
+          "spec": "emacross_5_13 IF range_15",
+          "primary": "emacross_5_13",
+          "secondary": "",
+          "filter": "range_15",
+          "win_rate": 0.5385,
+          "oos_win_rate": 0.775,
+          "expectancy": -0.0038,
+          "oos_expectancy": 0.4337,
+          "oos_signals": 40,
+          "score": 0.3042
+        },
+        {
+          "spec": "ema_5_13 AND emacross_5_13 IF range_15",
+          "primary": "ema_5_13",
+          "secondary": "emacross_5_13",
+          "filter": "range_15",
+          "win_rate": 0.5385,
+          "oos_win_rate": 0.775,
+          "expectancy": -0.0038,
+          "oos_expectancy": 0.4337,
+          "oos_signals": 40,
+          "score": 0.2982
+        },
+        {
+          "spec": "mom_8 AND emacross_5_13 IF range_15",
+          "primary": "mom_8",
+          "secondary": "emacross_5_13",
+          "filter": "range_15",
+          "win_rate": 0.5278,
+          "oos_win_rate": 0.7838,
+          "expectancy": -0.0236,
+          "oos_expectancy": 0.45,
+          "oos_signals": 37,
+          "score": 0.2973
+        },
+        {
+          "spec": "ema_3_8 AND emacross_5_13 IF range_15",
+          "primary": "ema_3_8",
+          "secondary": "emacross_5_13",
+          "filter": "range_15",
+          "win_rate": 0.5385,
+          "oos_win_rate": 0.7692,
+          "expectancy": -0.0038,
+          "oos_expectancy": 0.4231,
+          "oos_signals": 39,
+          "score": 0.2939
+        },
+        {
+          "spec": "mom_1 AND emacross_5_13 IF range_15",
+          "primary": "mom_1",
+          "secondary": "emacross_5_13",
+          "filter": "range_15",
+          "win_rate": 0.5385,
+          "oos_win_rate": 0.7778,
+          "expectancy": -0.0038,
+          "oos_expectancy": 0.4389,
+          "oos_signals": 36,
+          "score": 0.2853
+        }
+      ],
+      "bars": 2000
+    },
+    "EURCHF_otc": {
+      "best": {
+        "spec": "mom_2 AND inside IF mom_5",
+        "primary": "mom_2",
+        "secondary": "inside",
+        "filter": "mom_5",
+        "win_rate": 0.5,
+        "oos_win_rate": 0.7714,
+        "expectancy": -0.075,
+        "oos_expectancy": 0.4271,
+        "oos_signals": 35,
+        "score": 0.2646
+      },
+      "top": [
+        {
+          "spec": "mom_2 AND inside IF mom_5",
+          "primary": "mom_2",
+          "secondary": "inside",
+          "filter": "mom_5",
+          "win_rate": 0.5,
+          "oos_win_rate": 0.7714,
+          "expectancy": -0.075,
+          "oos_expectancy": 0.4271,
+          "oos_signals": 35,
+          "score": 0.2646
+        },
+        {
+          "spec": "mom_2 AND inside IF mom_3",
+          "primary": "mom_2",
+          "secondary": "inside",
+          "filter": "mom_3",
+          "win_rate": 0.5,
+          "oos_win_rate": 0.7714,
+          "expectancy": -0.075,
+          "oos_expectancy": 0.4271,
+          "oos_signals": 35,
+          "score": 0.2622
+        },
+        {
+          "spec": "mom_2 AND inside",
+          "primary": "mom_2",
+          "secondary": "inside",
+          "filter": "",
+          "win_rate": 0.5,
+          "oos_win_rate": 0.75,
+          "expectancy": -0.075,
+          "oos_expectancy": 0.3875,
+          "oos_signals": 36,
+          "score": 0.2459
+        },
+        {
+          "spec": "mom_2 AND inside IF mom_8",
+          "primary": "mom_2",
+          "secondary": "inside",
+          "filter": "mom_8",
+          "win_rate": 0.5,
+          "oos_win_rate": 0.75,
+          "expectancy": -0.075,
+          "oos_expectancy": 0.3875,
+          "oos_signals": 36,
+          "score": 0.2399
+        },
+        {
+          "spec": "mom_2 AND inside IF ema_3_8",
+          "primary": "mom_2",
+          "secondary": "inside",
+          "filter": "ema_3_8",
+          "win_rate": 0.5,
+          "oos_win_rate": 0.75,
+          "expectancy": -0.075,
+          "oos_expectancy": 0.3875,
+          "oos_signals": 36,
+          "score": 0.2399
+        }
+      ],
+      "bars": 2000
+    },
+    "EURGBP_otc": {
+      "best": {
+        "spec": "rsi_14_40_60_rev AND streak_2",
+        "primary": "rsi_14_40_60_rev",
+        "secondary": "streak_2",
+        "filter": "",
+        "win_rate": 0.5,
+        "oos_win_rate": 0.8148,
+        "expectancy": -0.075,
+        "oos_expectancy": 0.5074,
+        "oos_signals": 27,
+        "score": 0.3416
+      },
+      "top": [
+        {
+          "spec": "rsi_14_40_60_rev AND streak_2",
+          "primary": "rsi_14_40_60_rev",
+          "secondary": "streak_2",
+          "filter": "",
+          "win_rate": 0.5,
+          "oos_win_rate": 0.8148,
+          "expectancy": -0.075,
+          "oos_expectancy": 0.5074,
+          "oos_signals": 27,
+          "score": 0.3416
+        },
+        {
+          "spec": "rsi_14_40_60_rev AND streak_2 IF mom_1",
+          "primary": "rsi_14_40_60_rev",
+          "secondary": "streak_2",
+          "filter": "mom_1",
+          "win_rate": 0.5,
+          "oos_win_rate": 0.8148,
+          "expectancy": -0.075,
+          "oos_expectancy": 0.5074,
+          "oos_signals": 27,
+          "score": 0.3356
+        },
+        {
+          "spec": "rsi_14_40_60_rev AND streak_2 IF mom_2",
+          "primary": "rsi_14_40_60_rev",
+          "secondary": "streak_2",
+          "filter": "mom_2",
+          "win_rate": 0.5,
+          "oos_win_rate": 0.8148,
+          "expectancy": -0.075,
+          "oos_expectancy": 0.5074,
+          "oos_signals": 27,
+          "score": 0.3356
+        },
+        {
+          "spec": "rsi_14_40_60_rev AND streak_2 IF mom_3",
+          "primary": "rsi_14_40_60_rev",
+          "secondary": "streak_2",
+          "filter": "mom_3",
+          "win_rate": 0.5,
+          "oos_win_rate": 0.8148,
+          "expectancy": -0.075,
+          "oos_expectancy": 0.5074,
+          "oos_signals": 27,
+          "score": 0.3356
+        },
+        {
+          "spec": "rsi_14_40_60_rev AND streak_2 IF mom_5",
+          "primary": "rsi_14_40_60_rev",
+          "secondary": "streak_2",
+          "filter": "mom_5",
+          "win_rate": 0.5,
+          "oos_win_rate": 0.8148,
+          "expectancy": -0.075,
+          "oos_expectancy": 0.5074,
+          "oos_signals": 27,
+          "score": 0.3356
+        }
+      ],
+      "bars": 2000
+    },
+    "EURJPY_otc": {
+      "best": {
+        "spec": "bb_10_2.0_rev AND stoch_14_3_20_80 IF rsi_7_30_70_rev",
+        "primary": "bb_10_2.0_rev",
+        "secondary": "stoch_14_3_20_80",
+        "filter": "rsi_7_30_70_rev",
+        "win_rate": 0.5,
+        "oos_win_rate": 0.7429,
+        "expectancy": -0.075,
+        "oos_expectancy": 0.3743,
+        "oos_signals": 35,
+        "score": 0.2551
+      },
+      "top": [
+        {
+          "spec": "bb_10_2.0_rev AND stoch_14_3_20_80 IF rsi_7_30_70_rev",
           "primary": "bb_10_2.0_rev",
           "secondary": "stoch_14_3_20_80",
-          "filter": "",
-          "win_rate": 0.619,
-          "oos_win_rate": 0.7105,
-          "expectancy": 0.1452,
-          "oos_expectancy": 0.3145,
-          "oos_signals": 38,
-          "score": 0.171
+          "filter": "rsi_7_30_70_rev",
+          "win_rate": 0.5,
+          "oos_win_rate": 0.7429,
+          "expectancy": -0.075,
+          "oos_expectancy": 0.3743,
+          "oos_signals": 35,
+          "score": 0.2551
+        },
+        {
+          "spec": "bb_10_2.0_rev AND stoch_14_3_20_80 IF rsi_7_30_70_trend",
+          "primary": "bb_10_2.0_rev",
+          "secondary": "stoch_14_3_20_80",
+          "filter": "rsi_7_30_70_trend",
+          "win_rate": 0.5,
+          "oos_win_rate": 0.7429,
+          "expectancy": -0.075,
+          "oos_expectancy": 0.3743,
+          "oos_signals": 35,
+          "score": 0.2551
+        },
+        {
+          "spec": "rsi_7_30_70_rev AND bb_10_2.0_rev IF stoch_14_3_20_80",
+          "primary": "rsi_7_30_70_rev",
+          "secondary": "bb_10_2.0_rev",
+          "filter": "stoch_14_3_20_80",
+          "win_rate": 0.5,
+          "oos_win_rate": 0.7429,
+          "expectancy": -0.075,
+          "oos_expectancy": 0.3743,
+          "oos_signals": 35,
+          "score": 0.2551
+        },
+        {
+          "spec": "emacross_3_8 AND sma_5_20 IF mom_5",
+          "primary": "emacross_3_8",
+          "secondary": "sma_5_20",
+          "filter": "mom_5",
+          "win_rate": 0.5227,
+          "oos_win_rate": 0.7241,
+          "expectancy": -0.033,
+          "oos_expectancy": 0.3397,
+          "oos_signals": 29,
+          "score": 0.2375
+        },
+        {
+          "spec": "emacross_3_8 AND sma_5_20 IF atrbrk_14_0.5",
+          "primary": "emacross_3_8",
+          "secondary": "sma_5_20",
+          "filter": "atrbrk_14_0.5",
+          "win_rate": 0.5143,
+          "oos_win_rate": 0.7308,
+          "expectancy": -0.0486,
+          "oos_expectancy": 0.3519,
+          "oos_signals": 26,
+          "score": 0.2214
         }
       ],
       "bars": 2000
@@ -165,12 +1012,12 @@
         "primary": "ema_8_21",
         "secondary": "bb_10_1.5_rev",
         "filter": "atrbrk_14_0.5",
-        "win_rate": 0.5111,
-        "oos_win_rate": 0.7021,
-        "expectancy": -0.0544,
-        "oos_expectancy": 0.2989,
-        "oos_signals": 47,
-        "score": 0.2217
+        "win_rate": 0.5,
+        "oos_win_rate": 0.6735,
+        "expectancy": -0.075,
+        "oos_expectancy": 0.2459,
+        "oos_signals": 49,
+        "score": 0.1796
       },
       "top": [
         {
@@ -178,60 +1025,445 @@
           "primary": "ema_8_21",
           "secondary": "bb_10_1.5_rev",
           "filter": "atrbrk_14_0.5",
-          "win_rate": 0.5111,
-          "oos_win_rate": 0.7021,
-          "expectancy": -0.0544,
-          "oos_expectancy": 0.2989,
-          "oos_signals": 47,
-          "score": 0.2217
+          "win_rate": 0.5,
+          "oos_win_rate": 0.6735,
+          "expectancy": -0.075,
+          "oos_expectancy": 0.2459,
+          "oos_signals": 49,
+          "score": 0.1796
         },
         {
           "spec": "rsi_14_40_60_trend AND bb_10_2.0_brk",
           "primary": "rsi_14_40_60_trend",
           "secondary": "bb_10_2.0_brk",
           "filter": "",
-          "win_rate": 0.4828,
-          "oos_win_rate": 0.6792,
-          "expectancy": -0.1069,
-          "oos_expectancy": 0.2566,
-          "oos_signals": 53,
-          "score": 0.1869
+          "win_rate": 0.4912,
+          "oos_win_rate": 0.6538,
+          "expectancy": -0.0912,
+          "oos_expectancy": 0.2096,
+          "oos_signals": 52,
+          "score": 0.1428
         },
         {
-          "spec": "rsi_14_40_60_trend AND bb_10_2.0_brk IF mom_1",
-          "primary": "rsi_14_40_60_trend",
-          "secondary": "bb_10_2.0_brk",
-          "filter": "mom_1",
-          "win_rate": 0.4828,
-          "oos_win_rate": 0.6792,
-          "expectancy": -0.1069,
-          "oos_expectancy": 0.2566,
-          "oos_signals": 53,
-          "score": 0.1809
+          "spec": "ema_5_20 AND range_15 IF atrbrk_14_0.5",
+          "primary": "ema_5_20",
+          "secondary": "range_15",
+          "filter": "atrbrk_14_0.5",
+          "win_rate": 0.55,
+          "oos_win_rate": 0.6757,
+          "expectancy": 0.0175,
+          "oos_expectancy": 0.25,
+          "oos_signals": 37,
+          "score": 0.1417
         },
         {
-          "spec": "rsi_14_40_60_trend AND bb_10_2.0_brk IF mom_2",
-          "primary": "rsi_14_40_60_trend",
-          "secondary": "bb_10_2.0_brk",
+          "spec": "sma_5_20 AND bb_10_1.5_rev IF atrbrk_14_0.5",
+          "primary": "sma_5_20",
+          "secondary": "bb_10_1.5_rev",
+          "filter": "atrbrk_14_0.5",
+          "win_rate": 0.4889,
+          "oos_win_rate": 0.6304,
+          "expectancy": -0.0956,
+          "oos_expectancy": 0.1663,
+          "oos_signals": 46,
+          "score": 0.1393
+        },
+        {
+          "spec": "ema_8_21 AND bb_10_1.5_rev",
+          "primary": "ema_8_21",
+          "secondary": "bb_10_1.5_rev",
+          "filter": "",
+          "win_rate": 0.4839,
+          "oos_win_rate": 0.629,
+          "expectancy": -0.1048,
+          "oos_expectancy": 0.1637,
+          "oos_signals": 62,
+          "score": 0.1386
+        }
+      ],
+      "bars": 2000
+    },
+    "EURUSD_otc": {
+      "best": {
+        "spec": "emacross_3_8 AND macd_12_26_9 IF streak_2",
+        "primary": "emacross_3_8",
+        "secondary": "macd_12_26_9",
+        "filter": "streak_2",
+        "win_rate": 0.6286,
+        "oos_win_rate": 0.7353,
+        "expectancy": 0.1629,
+        "oos_expectancy": 0.3603,
+        "oos_signals": 34,
+        "score": 0.2124
+      },
+      "top": [
+        {
+          "spec": "emacross_3_8 AND macd_12_26_9 IF streak_2",
+          "primary": "emacross_3_8",
+          "secondary": "macd_12_26_9",
+          "filter": "streak_2",
+          "win_rate": 0.6286,
+          "oos_win_rate": 0.7353,
+          "expectancy": 0.1629,
+          "oos_expectancy": 0.3603,
+          "oos_signals": 34,
+          "score": 0.2124
+        },
+        {
+          "spec": "mom_3 AND stoch_14_3_20_80 IF atrbrk_14_0.5",
+          "primary": "mom_3",
+          "secondary": "stoch_14_3_20_80",
+          "filter": "atrbrk_14_0.5",
+          "win_rate": 0.3902,
+          "oos_win_rate": 0.6774,
+          "expectancy": -0.278,
+          "oos_expectancy": 0.2532,
+          "oos_signals": 31,
+          "score": 0.1503
+        },
+        {
+          "spec": "emacross_3_8 AND macd_12_26_9 IF mom_2",
+          "primary": "emacross_3_8",
+          "secondary": "macd_12_26_9",
           "filter": "mom_2",
-          "win_rate": 0.4828,
-          "oos_win_rate": 0.6792,
-          "expectancy": -0.1069,
-          "oos_expectancy": 0.2566,
-          "oos_signals": 53,
-          "score": 0.1809
+          "win_rate": 0.5833,
+          "oos_win_rate": 0.6349,
+          "expectancy": 0.0792,
+          "oos_expectancy": 0.1746,
+          "oos_signals": 63,
+          "score": 0.1397
         },
         {
-          "spec": "rsi_14_40_60_trend AND bb_10_2.0_brk IF mom_3",
-          "primary": "rsi_14_40_60_trend",
-          "secondary": "bb_10_2.0_brk",
-          "filter": "mom_3",
-          "win_rate": 0.4828,
+          "spec": "emacross_3_8 AND macd_12_26_9 IF mom_5",
+          "primary": "emacross_3_8",
+          "secondary": "macd_12_26_9",
+          "filter": "mom_5",
+          "win_rate": 0.569,
+          "oos_win_rate": 0.6349,
+          "expectancy": 0.0526,
+          "oos_expectancy": 0.1746,
+          "oos_signals": 63,
+          "score": 0.136
+        },
+        {
+          "spec": "emacross_8_21 AND sma_5_20",
+          "primary": "emacross_8_21",
+          "secondary": "sma_5_20",
+          "filter": "",
+          "win_rate": 0.5,
+          "oos_win_rate": 0.65,
+          "expectancy": -0.075,
+          "oos_expectancy": 0.2025,
+          "oos_signals": 40,
+          "score": 0.1312
+        }
+      ],
+      "bars": 2000
+    },
+    "GBPAUD_otc": {
+      "best": {
+        "spec": "rsi_7_30_70_rev AND bb_10_2.0_rev IF stoch_14_3_20_80",
+        "primary": "rsi_7_30_70_rev",
+        "secondary": "bb_10_2.0_rev",
+        "filter": "stoch_14_3_20_80",
+        "win_rate": 0.55,
+        "oos_win_rate": 0.6889,
+        "expectancy": 0.0175,
+        "oos_expectancy": 0.2744,
+        "oos_signals": 45,
+        "score": 0.1928
+      },
+      "top": [
+        {
+          "spec": "rsi_7_30_70_rev AND bb_10_2.0_rev IF stoch_14_3_20_80",
+          "primary": "rsi_7_30_70_rev",
+          "secondary": "bb_10_2.0_rev",
+          "filter": "stoch_14_3_20_80",
+          "win_rate": 0.55,
+          "oos_win_rate": 0.6889,
+          "expectancy": 0.0175,
+          "oos_expectancy": 0.2744,
+          "oos_signals": 45,
+          "score": 0.1928
+        },
+        {
+          "spec": "bb_10_2.0_rev AND stoch_14_3_20_80 IF rsi_7_30_70_rev",
+          "primary": "bb_10_2.0_rev",
+          "secondary": "stoch_14_3_20_80",
+          "filter": "rsi_7_30_70_rev",
+          "win_rate": 0.55,
+          "oos_win_rate": 0.6889,
+          "expectancy": 0.0175,
+          "oos_expectancy": 0.2744,
+          "oos_signals": 45,
+          "score": 0.1928
+        },
+        {
+          "spec": "bb_10_2.0_rev AND stoch_14_3_20_80 IF rsi_7_30_70_trend",
+          "primary": "bb_10_2.0_rev",
+          "secondary": "stoch_14_3_20_80",
+          "filter": "rsi_7_30_70_trend",
+          "win_rate": 0.55,
+          "oos_win_rate": 0.6889,
+          "expectancy": 0.0175,
+          "oos_expectancy": 0.2744,
+          "oos_signals": 45,
+          "score": 0.1928
+        },
+        {
+          "spec": "sma_10_30 AND bb_20_1.5_rev IF stoch_14_3_20_80",
+          "primary": "sma_10_30",
+          "secondary": "bb_20_1.5_rev",
+          "filter": "stoch_14_3_20_80",
+          "win_rate": 0.5686,
+          "oos_win_rate": 0.6667,
+          "expectancy": 0.052,
+          "oos_expectancy": 0.2333,
+          "oos_signals": 30,
+          "score": 0.1889
+        },
+        {
+          "spec": "rsi_7_30_70_rev AND bb_10_2.0_rev",
+          "primary": "rsi_7_30_70_rev",
+          "secondary": "bb_10_2.0_rev",
+          "filter": "",
+          "win_rate": 0.5577,
           "oos_win_rate": 0.6792,
-          "expectancy": -0.1069,
+          "expectancy": 0.0317,
           "oos_expectancy": 0.2566,
           "oos_signals": 53,
-          "score": 0.1809
+          "score": 0.1879
+        }
+      ],
+      "bars": 2000
+    },
+    "GBPCAD_otc": {
+      "best": {
+        "spec": "mom_1 AND inside IF stoch_14_3_20_80",
+        "primary": "mom_1",
+        "secondary": "inside",
+        "filter": "stoch_14_3_20_80",
+        "win_rate": 0.5227,
+        "oos_win_rate": 0.6939,
+        "expectancy": -0.033,
+        "oos_expectancy": 0.2837,
+        "oos_signals": 49,
+        "score": 0.239
+      },
+      "top": [
+        {
+          "spec": "mom_1 AND inside IF stoch_14_3_20_80",
+          "primary": "mom_1",
+          "secondary": "inside",
+          "filter": "stoch_14_3_20_80",
+          "win_rate": 0.5227,
+          "oos_win_rate": 0.6939,
+          "expectancy": -0.033,
+          "oos_expectancy": 0.2837,
+          "oos_signals": 49,
+          "score": 0.239
+        },
+        {
+          "spec": "stoch_14_3_20_80 AND atrbrk_14_0.5",
+          "primary": "stoch_14_3_20_80",
+          "secondary": "atrbrk_14_0.5",
+          "filter": "",
+          "win_rate": 0.4605,
+          "oos_win_rate": 0.6667,
+          "expectancy": -0.148,
+          "oos_expectancy": 0.2333,
+          "oos_signals": 51,
+          "score": 0.1593
+        },
+        {
+          "spec": "rsi_14_30_70_trend AND bb_10_1.5_brk IF streak_2",
+          "primary": "rsi_14_30_70_trend",
+          "secondary": "bb_10_1.5_brk",
+          "filter": "streak_2",
+          "win_rate": 0.5116,
+          "oos_win_rate": 0.64,
+          "expectancy": -0.0535,
+          "oos_expectancy": 0.184,
+          "oos_signals": 50,
+          "score": 0.1539
+        },
+        {
+          "spec": "rsi_14_30_70_trend AND streak_2 IF bb_10_1.5_rev",
+          "primary": "rsi_14_30_70_trend",
+          "secondary": "streak_2",
+          "filter": "bb_10_1.5_rev",
+          "win_rate": 0.5116,
+          "oos_win_rate": 0.64,
+          "expectancy": -0.0535,
+          "oos_expectancy": 0.184,
+          "oos_signals": 50,
+          "score": 0.1539
+        },
+        {
+          "spec": "rsi_14_30_70_trend AND streak_2 IF bb_10_1.5_brk",
+          "primary": "rsi_14_30_70_trend",
+          "secondary": "streak_2",
+          "filter": "bb_10_1.5_brk",
+          "win_rate": 0.5116,
+          "oos_win_rate": 0.64,
+          "expectancy": -0.0535,
+          "oos_expectancy": 0.184,
+          "oos_signals": 50,
+          "score": 0.1539
+        }
+      ],
+      "bars": 2000
+    },
+    "GBPCHF_otc": {
+      "best": {
+        "spec": "bb_10_2.0_brk AND bb_20_1.5_brk IF streak_2",
+        "primary": "bb_10_2.0_brk",
+        "secondary": "bb_20_1.5_brk",
+        "filter": "streak_2",
+        "win_rate": 0.5185,
+        "oos_win_rate": 0.7241,
+        "expectancy": -0.0407,
+        "oos_expectancy": 0.3397,
+        "oos_signals": 58,
+        "score": 0.2463
+      },
+      "top": [
+        {
+          "spec": "bb_10_2.0_brk AND bb_20_1.5_brk IF streak_2",
+          "primary": "bb_10_2.0_brk",
+          "secondary": "bb_20_1.5_brk",
+          "filter": "streak_2",
+          "win_rate": 0.5185,
+          "oos_win_rate": 0.7241,
+          "expectancy": -0.0407,
+          "oos_expectancy": 0.3397,
+          "oos_signals": 58,
+          "score": 0.2463
+        },
+        {
+          "spec": "bb_10_2.0_brk AND bb_20_1.5_brk",
+          "primary": "bb_10_2.0_brk",
+          "secondary": "bb_20_1.5_brk",
+          "filter": "",
+          "win_rate": 0.5079,
+          "oos_win_rate": 0.7121,
+          "expectancy": -0.0603,
+          "oos_expectancy": 0.3174,
+          "oos_signals": 66,
+          "score": 0.2391
+        },
+        {
+          "spec": "bb_10_2.0_brk AND bb_20_1.5_brk IF mom_1",
+          "primary": "bb_10_2.0_brk",
+          "secondary": "bb_20_1.5_brk",
+          "filter": "mom_1",
+          "win_rate": 0.5079,
+          "oos_win_rate": 0.7121,
+          "expectancy": -0.0603,
+          "oos_expectancy": 0.3174,
+          "oos_signals": 66,
+          "score": 0.2331
+        },
+        {
+          "spec": "bb_10_2.0_brk AND bb_20_1.5_brk IF mom_2",
+          "primary": "bb_10_2.0_brk",
+          "secondary": "bb_20_1.5_brk",
+          "filter": "mom_2",
+          "win_rate": 0.5079,
+          "oos_win_rate": 0.7121,
+          "expectancy": -0.0603,
+          "oos_expectancy": 0.3174,
+          "oos_signals": 66,
+          "score": 0.2331
+        },
+        {
+          "spec": "bb_10_2.0_brk AND bb_20_1.5_brk IF mom_3",
+          "primary": "bb_10_2.0_brk",
+          "secondary": "bb_20_1.5_brk",
+          "filter": "mom_3",
+          "win_rate": 0.5079,
+          "oos_win_rate": 0.7121,
+          "expectancy": -0.0603,
+          "oos_expectancy": 0.3174,
+          "oos_signals": 66,
+          "score": 0.2331
+        }
+      ],
+      "bars": 2000
+    },
+    "GBPJPY_otc": {
+      "best": {
+        "spec": "slope_5 AND inside",
+        "primary": "slope_5",
+        "secondary": "inside",
+        "filter": "",
+        "win_rate": 0.4737,
+        "oos_win_rate": 0.6757,
+        "expectancy": -0.1237,
+        "oos_expectancy": 0.25,
+        "oos_signals": 37,
+        "score": 0.1564
+      },
+      "top": [
+        {
+          "spec": "slope_5 AND inside",
+          "primary": "slope_5",
+          "secondary": "inside",
+          "filter": "",
+          "win_rate": 0.4737,
+          "oos_win_rate": 0.6757,
+          "expectancy": -0.1237,
+          "oos_expectancy": 0.25,
+          "oos_signals": 37,
+          "score": 0.1564
+        },
+        {
+          "spec": "ema_8_21 AND inside",
+          "primary": "ema_8_21",
+          "secondary": "inside",
+          "filter": "",
+          "win_rate": 0.5349,
+          "oos_win_rate": 0.6667,
+          "expectancy": -0.0105,
+          "oos_expectancy": 0.2333,
+          "oos_signals": 48,
+          "score": 0.1553
+        },
+        {
+          "spec": "slope_5 AND inside IF mom_1",
+          "primary": "slope_5",
+          "secondary": "inside",
+          "filter": "mom_1",
+          "win_rate": 0.4595,
+          "oos_win_rate": 0.6757,
+          "expectancy": -0.15,
+          "oos_expectancy": 0.25,
+          "oos_signals": 37,
+          "score": 0.1504
+        },
+        {
+          "spec": "slope_5 AND inside IF mom_2",
+          "primary": "slope_5",
+          "secondary": "inside",
+          "filter": "mom_2",
+          "win_rate": 0.4737,
+          "oos_win_rate": 0.6757,
+          "expectancy": -0.1237,
+          "oos_expectancy": 0.25,
+          "oos_signals": 37,
+          "score": 0.1504
+        },
+        {
+          "spec": "slope_5 AND inside IF mom_3",
+          "primary": "slope_5",
+          "secondary": "inside",
+          "filter": "mom_3",
+          "win_rate": 0.4737,
+          "oos_win_rate": 0.6757,
+          "expectancy": -0.1237,
+          "oos_expectancy": 0.25,
+          "oos_signals": 37,
+          "score": 0.1504
         }
       ],
       "bars": 2000
@@ -247,7 +1479,7 @@
         "expectancy": 0.1021,
         "oos_expectancy": 0.1433,
         "oos_signals": 89,
-        "score": 0.1542
+        "score": 0.1482
       },
       "top": [
         {
@@ -260,55 +1492,132 @@
           "expectancy": 0.1021,
           "oos_expectancy": 0.1433,
           "oos_signals": 89,
-          "score": 0.1542
+          "score": 0.1482
         },
         {
-          "spec": "macd_8_21_5 AND range_15 IF rsi_7_40_60_rev",
-          "primary": "macd_8_21_5",
-          "secondary": "range_15",
-          "filter": "rsi_7_40_60_rev",
-          "win_rate": 0.5957,
-          "oos_win_rate": 0.618,
-          "expectancy": 0.1021,
-          "oos_expectancy": 0.1433,
-          "oos_signals": 89,
-          "score": 0.1542
+          "spec": "rsi_14_40_60_rev AND bb_10_2.0_rev IF streak_3",
+          "primary": "rsi_14_40_60_rev",
+          "secondary": "bb_10_2.0_rev",
+          "filter": "streak_3",
+          "win_rate": 0.5385,
+          "oos_win_rate": 0.6667,
+          "expectancy": -0.0038,
+          "oos_expectancy": 0.2333,
+          "oos_signals": 27,
+          "score": 0.1301
         },
         {
-          "spec": "macd_8_21_5 AND range_15 IF rsi_7_40_60_trend",
-          "primary": "macd_8_21_5",
-          "secondary": "range_15",
-          "filter": "rsi_7_40_60_trend",
-          "win_rate": 0.5957,
-          "oos_win_rate": 0.618,
-          "expectancy": 0.1021,
-          "oos_expectancy": 0.1433,
-          "oos_signals": 89,
-          "score": 0.1542
+          "spec": "rsi_7_30_70_rev AND bb_10_2.0_rev IF streak_3",
+          "primary": "rsi_7_30_70_rev",
+          "secondary": "bb_10_2.0_rev",
+          "filter": "streak_3",
+          "win_rate": 0.5333,
+          "oos_win_rate": 0.6667,
+          "expectancy": -0.0133,
+          "oos_expectancy": 0.2333,
+          "oos_signals": 30,
+          "score": 0.1287
         },
         {
-          "spec": "macd_8_21_5 AND range_15 IF rsi_14_40_60_rev",
-          "primary": "macd_8_21_5",
-          "secondary": "range_15",
-          "filter": "rsi_14_40_60_rev",
+          "spec": "rsi_14_40_60_rev AND macd_8_21_5 IF range_15",
+          "primary": "rsi_14_40_60_rev",
+          "secondary": "macd_8_21_5",
+          "filter": "range_15",
           "win_rate": 0.5745,
-          "oos_win_rate": 0.6067,
+          "oos_win_rate": 0.5957,
           "expectancy": 0.0628,
-          "oos_expectancy": 0.1225,
-          "oos_signals": 89,
-          "score": 0.1387
+          "oos_expectancy": 0.1021,
+          "oos_signals": 94,
+          "score": 0.1262
         },
         {
-          "spec": "macd_8_21_5 AND range_15 IF rsi_14_40_60_trend",
-          "primary": "macd_8_21_5",
-          "secondary": "range_15",
-          "filter": "rsi_14_40_60_trend",
-          "win_rate": 0.5745,
-          "oos_win_rate": 0.6067,
-          "expectancy": 0.0628,
-          "oos_expectancy": 0.1225,
-          "oos_signals": 89,
-          "score": 0.1387
+          "spec": "emacross_8_21 AND macd_12_26_9",
+          "primary": "emacross_8_21",
+          "secondary": "macd_12_26_9",
+          "filter": "",
+          "win_rate": 0.5581,
+          "oos_win_rate": 0.6341,
+          "expectancy": 0.0326,
+          "oos_expectancy": 0.1732,
+          "oos_signals": 41,
+          "score": 0.1245
+        }
+      ],
+      "bars": 2000
+    },
+    "GBPUSD_otc": {
+      "best": {
+        "spec": "rsi_14_40_60_rev AND macd_8_21_5 IF mom_8",
+        "primary": "rsi_14_40_60_rev",
+        "secondary": "macd_8_21_5",
+        "filter": "mom_8",
+        "win_rate": 0.4706,
+        "oos_win_rate": 0.7069,
+        "expectancy": -0.1294,
+        "oos_expectancy": 0.3078,
+        "oos_signals": 58,
+        "score": 0.2511
+      },
+      "top": [
+        {
+          "spec": "rsi_14_40_60_rev AND macd_8_21_5 IF mom_8",
+          "primary": "rsi_14_40_60_rev",
+          "secondary": "macd_8_21_5",
+          "filter": "mom_8",
+          "win_rate": 0.4706,
+          "oos_win_rate": 0.7069,
+          "expectancy": -0.1294,
+          "oos_expectancy": 0.3078,
+          "oos_signals": 58,
+          "score": 0.2511
+        },
+        {
+          "spec": "rsi_14_40_60_rev AND macd_8_21_5 IF mom_5",
+          "primary": "rsi_14_40_60_rev",
+          "secondary": "macd_8_21_5",
+          "filter": "mom_5",
+          "win_rate": 0.4947,
+          "oos_win_rate": 0.7115,
+          "expectancy": -0.0847,
+          "oos_expectancy": 0.3163,
+          "oos_signals": 52,
+          "score": 0.2442
+        },
+        {
+          "spec": "rsi_14_40_60_rev AND macd_8_21_5 IF mom_3",
+          "primary": "rsi_14_40_60_rev",
+          "secondary": "macd_8_21_5",
+          "filter": "mom_3",
+          "win_rate": 0.4516,
+          "oos_win_rate": 0.7037,
+          "expectancy": -0.1645,
+          "oos_expectancy": 0.3019,
+          "oos_signals": 54,
+          "score": 0.2393
+        },
+        {
+          "spec": "rsi_14_40_60_rev AND macd_8_21_5 IF slope_5",
+          "primary": "rsi_14_40_60_rev",
+          "secondary": "macd_8_21_5",
+          "filter": "slope_5",
+          "win_rate": 0.4752,
+          "oos_win_rate": 0.7069,
+          "expectancy": -0.1208,
+          "oos_expectancy": 0.3078,
+          "oos_signals": 58,
+          "score": 0.2387
+        },
+        {
+          "spec": "rsi_7_40_60_rev AND macd_8_21_5 IF mom_8",
+          "primary": "rsi_7_40_60_rev",
+          "secondary": "macd_8_21_5",
+          "filter": "mom_8",
+          "win_rate": 0.3784,
+          "oos_win_rate": 0.6957,
+          "expectancy": -0.3,
+          "oos_expectancy": 0.287,
+          "oos_signals": 46,
+          "score": 0.2348
         }
       ],
       "bars": 2000
@@ -319,12 +1628,12 @@
         "primary": "sma_10_30",
         "secondary": "streak_3",
         "filter": "atrbrk_14_0.5",
-        "win_rate": 0.431,
-        "oos_win_rate": 0.6984,
-        "expectancy": -0.2026,
-        "oos_expectancy": 0.2921,
-        "oos_signals": 63,
-        "score": 0.2158
+        "win_rate": 0.4407,
+        "oos_win_rate": 0.6923,
+        "expectancy": -0.1847,
+        "oos_expectancy": 0.2808,
+        "oos_signals": 65,
+        "score": 0.2161
       },
       "top": [
         {
@@ -332,137 +1641,137 @@
           "primary": "sma_10_30",
           "secondary": "streak_3",
           "filter": "atrbrk_14_0.5",
-          "win_rate": 0.431,
-          "oos_win_rate": 0.6984,
-          "expectancy": -0.2026,
-          "oos_expectancy": 0.2921,
-          "oos_signals": 63,
-          "score": 0.2158
+          "win_rate": 0.4407,
+          "oos_win_rate": 0.6923,
+          "expectancy": -0.1847,
+          "oos_expectancy": 0.2808,
+          "oos_signals": 65,
+          "score": 0.2161
         },
         {
-          "spec": "atrbrk_14_0.5 AND streak_3 IF stoch_14_3_20_80",
+          "spec": "atrbrk_14_0.5 AND streak_3 IF rsi_7_30_70_rev",
           "primary": "atrbrk_14_0.5",
           "secondary": "streak_3",
-          "filter": "stoch_14_3_20_80",
-          "win_rate": 0.3833,
-          "oos_win_rate": 0.6964,
-          "expectancy": -0.2908,
-          "oos_expectancy": 0.2884,
-          "oos_signals": 56,
-          "score": 0.1925
+          "filter": "rsi_7_30_70_rev",
+          "win_rate": 0.4386,
+          "oos_win_rate": 0.6875,
+          "expectancy": -0.1886,
+          "oos_expectancy": 0.2719,
+          "oos_signals": 64,
+          "score": 0.2058
         },
         {
-          "spec": "sma_10_30 AND streak_3 IF bb_10_1.5_rev",
-          "primary": "sma_10_30",
+          "spec": "atrbrk_14_0.5 AND streak_3 IF rsi_7_30_70_trend",
+          "primary": "atrbrk_14_0.5",
           "secondary": "streak_3",
-          "filter": "bb_10_1.5_rev",
-          "win_rate": 0.4268,
-          "oos_win_rate": 0.6703,
-          "expectancy": -0.2104,
-          "oos_expectancy": 0.2401,
-          "oos_signals": 91,
-          "score": 0.1778
+          "filter": "rsi_7_30_70_trend",
+          "win_rate": 0.4386,
+          "oos_win_rate": 0.6875,
+          "expectancy": -0.1886,
+          "oos_expectancy": 0.2719,
+          "oos_signals": 64,
+          "score": 0.2058
         },
         {
-          "spec": "sma_10_30 AND streak_3 IF bb_10_1.5_brk",
-          "primary": "sma_10_30",
+          "spec": "atrbrk_14_0.5 AND streak_3 IF bb_20_1.5_rev",
+          "primary": "atrbrk_14_0.5",
           "secondary": "streak_3",
-          "filter": "bb_10_1.5_brk",
-          "win_rate": 0.4268,
-          "oos_win_rate": 0.6703,
-          "expectancy": -0.2104,
-          "oos_expectancy": 0.2401,
-          "oos_signals": 91,
-          "score": 0.1778
+          "filter": "bb_20_1.5_rev",
+          "win_rate": 0.4085,
+          "oos_win_rate": 0.6857,
+          "expectancy": -0.2444,
+          "oos_expectancy": 0.2686,
+          "oos_signals": 70,
+          "score": 0.2013
         },
         {
-          "spec": "sma_10_30 AND bb_10_1.5_brk IF streak_3",
-          "primary": "sma_10_30",
-          "secondary": "bb_10_1.5_brk",
-          "filter": "streak_3",
-          "win_rate": 0.4268,
-          "oos_win_rate": 0.6703,
-          "expectancy": -0.2104,
-          "oos_expectancy": 0.2401,
-          "oos_signals": 91,
-          "score": 0.1778
+          "spec": "atrbrk_14_0.5 AND streak_3 IF bb_20_1.5_brk",
+          "primary": "atrbrk_14_0.5",
+          "secondary": "streak_3",
+          "filter": "bb_20_1.5_brk",
+          "win_rate": 0.4085,
+          "oos_win_rate": 0.6857,
+          "expectancy": -0.2444,
+          "oos_expectancy": 0.2686,
+          "oos_signals": 70,
+          "score": 0.2013
         }
       ],
       "bars": 2000
     },
     "NZDCHF_otc": {
       "best": {
-        "spec": "bb_10_2.0_brk AND streak_2 IF rsi_7_30_70_rev",
-        "primary": "bb_10_2.0_brk",
-        "secondary": "streak_2",
-        "filter": "rsi_7_30_70_rev",
-        "win_rate": 0.4054,
-        "oos_win_rate": 0.6364,
-        "expectancy": -0.25,
-        "oos_expectancy": 0.1773,
-        "oos_signals": 44,
-        "score": 0.0987
+        "spec": "emacross_8_21 AND sma_5_20",
+        "primary": "emacross_8_21",
+        "secondary": "sma_5_20",
+        "filter": "",
+        "win_rate": 0.3429,
+        "oos_win_rate": 0.6129,
+        "expectancy": -0.3657,
+        "oos_expectancy": 0.1339,
+        "oos_signals": 31,
+        "score": 0.1306
       },
       "top": [
         {
-          "spec": "bb_10_2.0_brk AND streak_2 IF rsi_7_30_70_rev",
-          "primary": "bb_10_2.0_brk",
-          "secondary": "streak_2",
-          "filter": "rsi_7_30_70_rev",
-          "win_rate": 0.4054,
-          "oos_win_rate": 0.6364,
-          "expectancy": -0.25,
-          "oos_expectancy": 0.1773,
-          "oos_signals": 44,
-          "score": 0.0987
-        },
-        {
-          "spec": "bb_10_2.0_brk AND streak_2 IF rsi_7_30_70_trend",
-          "primary": "bb_10_2.0_brk",
-          "secondary": "streak_2",
-          "filter": "rsi_7_30_70_trend",
-          "win_rate": 0.4054,
-          "oos_win_rate": 0.6364,
-          "expectancy": -0.25,
-          "oos_expectancy": 0.1773,
-          "oos_signals": 44,
-          "score": 0.0987
-        },
-        {
-          "spec": "mom_3 AND rsi_14_40_60_rev",
-          "primary": "mom_3",
-          "secondary": "rsi_14_40_60_rev",
+          "spec": "emacross_8_21 AND sma_5_20",
+          "primary": "emacross_8_21",
+          "secondary": "sma_5_20",
           "filter": "",
-          "win_rate": 0.5102,
-          "oos_win_rate": 0.589,
-          "expectancy": -0.0561,
-          "oos_expectancy": 0.0897,
-          "oos_signals": 73,
-          "score": 0.0947
+          "win_rate": 0.3429,
+          "oos_win_rate": 0.6129,
+          "expectancy": -0.3657,
+          "oos_expectancy": 0.1339,
+          "oos_signals": 31,
+          "score": 0.1306
         },
         {
-          "spec": "macd_8_21_5 AND stoch_14_3_20_80 IF mom_2",
-          "primary": "macd_8_21_5",
-          "secondary": "stoch_14_3_20_80",
+          "spec": "emacross_8_21 AND sma_5_20 IF mom_2",
+          "primary": "emacross_8_21",
+          "secondary": "sma_5_20",
           "filter": "mom_2",
-          "win_rate": 0.4706,
-          "oos_win_rate": 0.5714,
-          "expectancy": -0.1294,
-          "oos_expectancy": 0.0571,
-          "oos_signals": 35,
-          "score": 0.0924
+          "win_rate": 0.3429,
+          "oos_win_rate": 0.6129,
+          "expectancy": -0.3657,
+          "oos_expectancy": 0.1339,
+          "oos_signals": 31,
+          "score": 0.1246
         },
         {
-          "spec": "stoch_14_3_20_80 AND streak_2",
-          "primary": "stoch_14_3_20_80",
-          "secondary": "streak_2",
-          "filter": "",
-          "win_rate": 0.5,
-          "oos_win_rate": 0.6078,
-          "expectancy": -0.075,
-          "oos_expectancy": 0.1245,
-          "oos_signals": 51,
-          "score": 0.092
+          "spec": "emacross_8_21 AND sma_5_20 IF mom_5",
+          "primary": "emacross_8_21",
+          "secondary": "sma_5_20",
+          "filter": "mom_5",
+          "win_rate": 0.3429,
+          "oos_win_rate": 0.6129,
+          "expectancy": -0.3657,
+          "oos_expectancy": 0.1339,
+          "oos_signals": 31,
+          "score": 0.1246
+        },
+        {
+          "spec": "emacross_8_21 AND sma_5_20 IF mom_8",
+          "primary": "emacross_8_21",
+          "secondary": "sma_5_20",
+          "filter": "mom_8",
+          "win_rate": 0.3429,
+          "oos_win_rate": 0.6129,
+          "expectancy": -0.3657,
+          "oos_expectancy": 0.1339,
+          "oos_signals": 31,
+          "score": 0.1246
+        },
+        {
+          "spec": "emacross_8_21 AND sma_5_20 IF ema_3_8",
+          "primary": "emacross_8_21",
+          "secondary": "sma_5_20",
+          "filter": "ema_3_8",
+          "win_rate": 0.3429,
+          "oos_win_rate": 0.6129,
+          "expectancy": -0.3657,
+          "oos_expectancy": 0.1339,
+          "oos_signals": 31,
+          "score": 0.1246
         }
       ],
       "bars": 2000
@@ -473,12 +1782,12 @@
         "primary": "emacross_5_13",
         "secondary": "slope_5",
         "filter": "streak_2",
-        "win_rate": 0.6,
-        "oos_win_rate": 0.7105,
-        "expectancy": 0.11,
-        "oos_expectancy": 0.3145,
+        "win_rate": 0.5854,
+        "oos_win_rate": 0.7368,
+        "expectancy": 0.0829,
+        "oos_expectancy": 0.3632,
         "oos_signals": 38,
-        "score": 0.1666
+        "score": 0.2201
       },
       "top": [
         {
@@ -486,60 +1795,60 @@
           "primary": "emacross_5_13",
           "secondary": "slope_5",
           "filter": "streak_2",
-          "win_rate": 0.6,
-          "oos_win_rate": 0.7105,
-          "expectancy": 0.11,
-          "oos_expectancy": 0.3145,
+          "win_rate": 0.5854,
+          "oos_win_rate": 0.7368,
+          "expectancy": 0.0829,
+          "oos_expectancy": 0.3632,
           "oos_signals": 38,
-          "score": 0.1666
+          "score": 0.2201
         },
         {
           "spec": "emacross_5_13 AND streak_2",
           "primary": "emacross_5_13",
           "secondary": "streak_2",
           "filter": "",
-          "win_rate": 0.5652,
-          "oos_win_rate": 0.6923,
-          "expectancy": 0.0457,
-          "oos_expectancy": 0.2808,
+          "win_rate": 0.5333,
+          "oos_win_rate": 0.7179,
+          "expectancy": -0.0133,
+          "oos_expectancy": 0.3282,
           "oos_signals": 39,
-          "score": 0.1477
-        },
-        {
-          "spec": "mom_1 AND rsi_7_30_70_rev IF mom_2",
-          "primary": "mom_1",
-          "secondary": "rsi_7_30_70_rev",
-          "filter": "mom_2",
-          "win_rate": 0.48,
-          "oos_win_rate": 0.6452,
-          "expectancy": -0.112,
-          "oos_expectancy": 0.1935,
-          "oos_signals": 62,
-          "score": 0.144
+          "score": 0.2052
         },
         {
           "spec": "emacross_5_13 AND streak_2 IF mom_1",
           "primary": "emacross_5_13",
           "secondary": "streak_2",
           "filter": "mom_1",
-          "win_rate": 0.5652,
-          "oos_win_rate": 0.6923,
-          "expectancy": 0.0457,
-          "oos_expectancy": 0.2808,
+          "win_rate": 0.5333,
+          "oos_win_rate": 0.7179,
+          "expectancy": -0.0133,
+          "oos_expectancy": 0.3282,
           "oos_signals": 39,
-          "score": 0.1417
+          "score": 0.1992
         },
         {
           "spec": "emacross_5_13 AND streak_2 IF mom_2",
           "primary": "emacross_5_13",
           "secondary": "streak_2",
           "filter": "mom_2",
-          "win_rate": 0.5652,
-          "oos_win_rate": 0.6923,
-          "expectancy": 0.0457,
-          "oos_expectancy": 0.2808,
+          "win_rate": 0.5333,
+          "oos_win_rate": 0.7179,
+          "expectancy": -0.0133,
+          "oos_expectancy": 0.3282,
           "oos_signals": 39,
-          "score": 0.1417
+          "score": 0.1992
+        },
+        {
+          "spec": "emacross_5_13 AND streak_2 IF mom_3",
+          "primary": "emacross_5_13",
+          "secondary": "streak_2",
+          "filter": "mom_3",
+          "win_rate": 0.5333,
+          "oos_win_rate": 0.7179,
+          "expectancy": -0.0133,
+          "oos_expectancy": 0.3282,
+          "oos_signals": 39,
+          "score": 0.1992
         }
       ],
       "bars": 2000
@@ -550,12 +1859,12 @@
         "primary": "bb_10_2.0_rev",
         "secondary": "stoch_14_3_20_80",
         "filter": "atrbrk_14_0.5",
-        "win_rate": 0.4186,
-        "oos_win_rate": 0.7179,
-        "expectancy": -0.2256,
-        "oos_expectancy": 0.3282,
-        "oos_signals": 39,
-        "score": 0.2126
+        "win_rate": 0.4048,
+        "oos_win_rate": 0.7,
+        "expectancy": -0.2512,
+        "oos_expectancy": 0.295,
+        "oos_signals": 40,
+        "score": 0.1679
       },
       "top": [
         {
@@ -563,214 +1872,368 @@
           "primary": "bb_10_2.0_rev",
           "secondary": "stoch_14_3_20_80",
           "filter": "atrbrk_14_0.5",
-          "win_rate": 0.4186,
-          "oos_win_rate": 0.7179,
-          "expectancy": -0.2256,
-          "oos_expectancy": 0.3282,
-          "oos_signals": 39,
-          "score": 0.2126
+          "win_rate": 0.4048,
+          "oos_win_rate": 0.7,
+          "expectancy": -0.2512,
+          "oos_expectancy": 0.295,
+          "oos_signals": 40,
+          "score": 0.1679
         },
         {
           "spec": "bb_10_2.0_rev AND stoch_14_3_20_80 IF rsi_7_30_70_rev",
           "primary": "bb_10_2.0_rev",
           "secondary": "stoch_14_3_20_80",
           "filter": "rsi_7_30_70_rev",
-          "win_rate": 0.4474,
-          "oos_win_rate": 0.7179,
-          "expectancy": -0.1724,
-          "oos_expectancy": 0.3282,
-          "oos_signals": 39,
-          "score": 0.2083
+          "win_rate": 0.4324,
+          "oos_win_rate": 0.7,
+          "expectancy": -0.2,
+          "oos_expectancy": 0.295,
+          "oos_signals": 40,
+          "score": 0.1637
         },
         {
           "spec": "bb_10_2.0_rev AND stoch_14_3_20_80 IF rsi_7_30_70_trend",
           "primary": "bb_10_2.0_rev",
           "secondary": "stoch_14_3_20_80",
           "filter": "rsi_7_30_70_trend",
-          "win_rate": 0.4474,
-          "oos_win_rate": 0.7179,
-          "expectancy": -0.1724,
-          "oos_expectancy": 0.3282,
-          "oos_signals": 39,
-          "score": 0.2083
+          "win_rate": 0.4324,
+          "oos_win_rate": 0.7,
+          "expectancy": -0.2,
+          "oos_expectancy": 0.295,
+          "oos_signals": 40,
+          "score": 0.1637
         },
         {
           "spec": "rsi_7_30_70_rev AND bb_10_2.0_rev IF stoch_14_3_20_80",
           "primary": "rsi_7_30_70_rev",
           "secondary": "bb_10_2.0_rev",
           "filter": "stoch_14_3_20_80",
-          "win_rate": 0.4474,
-          "oos_win_rate": 0.7179,
-          "expectancy": -0.1724,
-          "oos_expectancy": 0.3282,
-          "oos_signals": 39,
-          "score": 0.2083
+          "win_rate": 0.4324,
+          "oos_win_rate": 0.7,
+          "expectancy": -0.2,
+          "oos_expectancy": 0.295,
+          "oos_signals": 40,
+          "score": 0.1637
         },
         {
           "spec": "bb_10_2.0_rev AND stoch_14_3_20_80",
           "primary": "bb_10_2.0_rev",
           "secondary": "stoch_14_3_20_80",
           "filter": "",
-          "win_rate": 0.4091,
-          "oos_win_rate": 0.7073,
-          "expectancy": -0.2432,
-          "oos_expectancy": 0.3085,
-          "oos_signals": 41,
-          "score": 0.202
+          "win_rate": 0.3953,
+          "oos_win_rate": 0.6905,
+          "expectancy": -0.2686,
+          "oos_expectancy": 0.2774,
+          "oos_signals": 42,
+          "score": 0.1593
         }
       ],
       "bars": 2000
     },
     "USDARS_otc": {
       "best": {
-        "spec": "ema_5_20 AND bb_10_1.5_rev",
-        "primary": "ema_5_20",
-        "secondary": "bb_10_1.5_rev",
-        "filter": "",
-        "win_rate": 0.5238,
-        "oos_win_rate": 0.6304,
-        "expectancy": -0.031,
-        "oos_expectancy": 0.1663,
-        "oos_signals": 46,
-        "score": 0.1256
+        "spec": "mom_1 AND emacross_8_21 IF rsi_7_40_60_rev",
+        "primary": "mom_1",
+        "secondary": "emacross_8_21",
+        "filter": "rsi_7_40_60_rev",
+        "win_rate": 0.5135,
+        "oos_win_rate": 0.6667,
+        "expectancy": -0.05,
+        "oos_expectancy": 0.2333,
+        "oos_signals": 27,
+        "score": 0.1342
       },
       "top": [
+        {
+          "spec": "mom_1 AND emacross_8_21 IF rsi_7_40_60_rev",
+          "primary": "mom_1",
+          "secondary": "emacross_8_21",
+          "filter": "rsi_7_40_60_rev",
+          "win_rate": 0.5135,
+          "oos_win_rate": 0.6667,
+          "expectancy": -0.05,
+          "oos_expectancy": 0.2333,
+          "oos_signals": 27,
+          "score": 0.1342
+        },
+        {
+          "spec": "mom_1 AND emacross_8_21 IF rsi_7_40_60_trend",
+          "primary": "mom_1",
+          "secondary": "emacross_8_21",
+          "filter": "rsi_7_40_60_trend",
+          "win_rate": 0.5135,
+          "oos_win_rate": 0.6667,
+          "expectancy": -0.05,
+          "oos_expectancy": 0.2333,
+          "oos_signals": 27,
+          "score": 0.1342
+        },
         {
           "spec": "ema_5_20 AND bb_10_1.5_rev",
           "primary": "ema_5_20",
           "secondary": "bb_10_1.5_rev",
           "filter": "",
-          "win_rate": 0.5238,
-          "oos_win_rate": 0.6304,
-          "expectancy": -0.031,
-          "oos_expectancy": 0.1663,
-          "oos_signals": 46,
-          "score": 0.1256
-        },
-        {
-          "spec": "mom_5 AND stoch_14_3_20_80",
-          "primary": "mom_5",
-          "secondary": "stoch_14_3_20_80",
-          "filter": "",
-          "win_rate": 0.5429,
-          "oos_win_rate": 0.6667,
-          "expectancy": 0.0043,
-          "oos_expectancy": 0.2333,
-          "oos_signals": 36,
-          "score": 0.1237
+          "win_rate": 0.5349,
+          "oos_win_rate": 0.6364,
+          "expectancy": -0.0105,
+          "oos_expectancy": 0.1773,
+          "oos_signals": 44,
+          "score": 0.1266
         },
         {
           "spec": "ema_5_20 AND bb_10_1.5_rev IF mom_1",
           "primary": "ema_5_20",
           "secondary": "bb_10_1.5_rev",
           "filter": "mom_1",
-          "win_rate": 0.5238,
-          "oos_win_rate": 0.6304,
-          "expectancy": -0.031,
-          "oos_expectancy": 0.1663,
-          "oos_signals": 46,
-          "score": 0.1196
+          "win_rate": 0.5349,
+          "oos_win_rate": 0.6364,
+          "expectancy": -0.0105,
+          "oos_expectancy": 0.1773,
+          "oos_signals": 44,
+          "score": 0.1206
         },
         {
           "spec": "ema_5_20 AND bb_10_1.5_rev IF mom_2",
           "primary": "ema_5_20",
           "secondary": "bb_10_1.5_rev",
           "filter": "mom_2",
-          "win_rate": 0.5238,
-          "oos_win_rate": 0.6304,
-          "expectancy": -0.031,
-          "oos_expectancy": 0.1663,
-          "oos_signals": 46,
-          "score": 0.1196
-        },
-        {
-          "spec": "ema_5_20 AND bb_10_1.5_rev IF mom_3",
-          "primary": "ema_5_20",
-          "secondary": "bb_10_1.5_rev",
-          "filter": "mom_3",
-          "win_rate": 0.5238,
-          "oos_win_rate": 0.6304,
-          "expectancy": -0.031,
-          "oos_expectancy": 0.1663,
-          "oos_signals": 46,
-          "score": 0.1196
+          "win_rate": 0.5349,
+          "oos_win_rate": 0.6364,
+          "expectancy": -0.0105,
+          "oos_expectancy": 0.1773,
+          "oos_signals": 44,
+          "score": 0.1206
         }
       ],
       "bars": 2000
     },
     "USDBDT_otc": {
       "best": {
-        "spec": "macd_12_26_9 AND range_15 IF mom_5",
-        "primary": "macd_12_26_9",
-        "secondary": "range_15",
-        "filter": "mom_5",
-        "win_rate": 0.5479,
-        "oos_win_rate": 0.7105,
-        "expectancy": 0.0137,
-        "oos_expectancy": 0.3145,
-        "oos_signals": 38,
-        "score": 0.2615
+        "spec": "sma_10_30 AND bb_10_2.0_rev IF atrbrk_14_0.5",
+        "primary": "sma_10_30",
+        "secondary": "bb_10_2.0_rev",
+        "filter": "atrbrk_14_0.5",
+        "win_rate": 0.5405,
+        "oos_win_rate": 0.7667,
+        "expectancy": 0.0,
+        "oos_expectancy": 0.4183,
+        "oos_signals": 30,
+        "score": 0.2523
       },
       "top": [
-        {
-          "spec": "macd_12_26_9 AND range_15 IF mom_5",
-          "primary": "macd_12_26_9",
-          "secondary": "range_15",
-          "filter": "mom_5",
-          "win_rate": 0.5479,
-          "oos_win_rate": 0.7105,
-          "expectancy": 0.0137,
-          "oos_expectancy": 0.3145,
-          "oos_signals": 38,
-          "score": 0.2615
-        },
-        {
-          "spec": "macd_12_26_9 AND range_15 IF slope_5",
-          "primary": "macd_12_26_9",
-          "secondary": "range_15",
-          "filter": "slope_5",
-          "win_rate": 0.5405,
-          "oos_win_rate": 0.7105,
-          "expectancy": 0.0,
-          "oos_expectancy": 0.3145,
-          "oos_signals": 38,
-          "score": 0.2615
-        },
         {
           "spec": "sma_10_30 AND bb_10_2.0_rev IF atrbrk_14_0.5",
           "primary": "sma_10_30",
           "secondary": "bb_10_2.0_rev",
           "filter": "atrbrk_14_0.5",
-          "win_rate": 0.5278,
-          "oos_win_rate": 0.7742,
-          "expectancy": -0.0236,
-          "oos_expectancy": 0.4323,
-          "oos_signals": 31,
-          "score": 0.2589
+          "win_rate": 0.5405,
+          "oos_win_rate": 0.7667,
+          "expectancy": 0.0,
+          "oos_expectancy": 0.4183,
+          "oos_signals": 30,
+          "score": 0.2523
         },
         {
           "spec": "rsi_7_40_60_rev AND macd_12_26_9 IF mom_5",
           "primary": "rsi_7_40_60_rev",
           "secondary": "macd_12_26_9",
           "filter": "mom_5",
-          "win_rate": 0.5205,
-          "oos_win_rate": 0.7429,
-          "expectancy": -0.037,
-          "oos_expectancy": 0.3743,
-          "oos_signals": 35,
-          "score": 0.2551
+          "win_rate": 0.5286,
+          "oos_win_rate": 0.7222,
+          "expectancy": -0.0221,
+          "oos_expectancy": 0.3361,
+          "oos_signals": 36,
+          "score": 0.2158
         },
         {
           "spec": "rsi_7_40_60_rev AND macd_12_26_9 IF slope_5",
           "primary": "rsi_7_40_60_rev",
           "secondary": "macd_12_26_9",
           "filter": "slope_5",
-          "win_rate": 0.5135,
-          "oos_win_rate": 0.7429,
-          "expectancy": -0.05,
-          "oos_expectancy": 0.3743,
-          "oos_signals": 35,
-          "score": 0.2551
+          "win_rate": 0.5211,
+          "oos_win_rate": 0.7222,
+          "expectancy": -0.0359,
+          "oos_expectancy": 0.3361,
+          "oos_signals": 36,
+          "score": 0.2158
+        },
+        {
+          "spec": "rsi_7_40_60_rev AND macd_12_26_9",
+          "primary": "rsi_7_40_60_rev",
+          "secondary": "macd_12_26_9",
+          "filter": "",
+          "win_rate": 0.5211,
+          "oos_win_rate": 0.7027,
+          "expectancy": -0.0359,
+          "oos_expectancy": 0.3,
+          "oos_signals": 37,
+          "score": 0.1997
+        },
+        {
+          "spec": "sma_10_30 AND bb_10_1.5_rev IF streak_3",
+          "primary": "sma_10_30",
+          "secondary": "bb_10_1.5_rev",
+          "filter": "streak_3",
+          "win_rate": 0.5636,
+          "oos_win_rate": 0.7059,
+          "expectancy": 0.0427,
+          "oos_expectancy": 0.3059,
+          "oos_signals": 51,
+          "score": 0.1951
+        }
+      ],
+      "bars": 2000
+    },
+    "USDCAD_otc": {
+      "best": {
+        "spec": "sma_5_20 AND bb_10_1.5_rev IF rsi_7_40_60_rev",
+        "primary": "sma_5_20",
+        "secondary": "bb_10_1.5_rev",
+        "filter": "rsi_7_40_60_rev",
+        "win_rate": 0.375,
+        "oos_win_rate": 0.6944,
+        "expectancy": -0.3063,
+        "oos_expectancy": 0.2847,
+        "oos_signals": 36,
+        "score": 0.2023
+      },
+      "top": [
+        {
+          "spec": "sma_5_20 AND bb_10_1.5_rev IF rsi_7_40_60_rev",
+          "primary": "sma_5_20",
+          "secondary": "bb_10_1.5_rev",
+          "filter": "rsi_7_40_60_rev",
+          "win_rate": 0.375,
+          "oos_win_rate": 0.6944,
+          "expectancy": -0.3063,
+          "oos_expectancy": 0.2847,
+          "oos_signals": 36,
+          "score": 0.2023
+        },
+        {
+          "spec": "sma_5_20 AND bb_10_1.5_rev IF rsi_7_40_60_trend",
+          "primary": "sma_5_20",
+          "secondary": "bb_10_1.5_rev",
+          "filter": "rsi_7_40_60_trend",
+          "win_rate": 0.375,
+          "oos_win_rate": 0.6944,
+          "expectancy": -0.3063,
+          "oos_expectancy": 0.2847,
+          "oos_signals": 36,
+          "score": 0.2023
+        },
+        {
+          "spec": "sma_5_20 AND rsi_7_40_60_rev IF bb_10_1.5_rev",
+          "primary": "sma_5_20",
+          "secondary": "rsi_7_40_60_rev",
+          "filter": "bb_10_1.5_rev",
+          "win_rate": 0.3556,
+          "oos_win_rate": 0.6944,
+          "expectancy": -0.3422,
+          "oos_expectancy": 0.2847,
+          "oos_signals": 36,
+          "score": 0.2023
+        },
+        {
+          "spec": "sma_5_20 AND rsi_7_40_60_rev IF bb_10_1.5_brk",
+          "primary": "sma_5_20",
+          "secondary": "rsi_7_40_60_rev",
+          "filter": "bb_10_1.5_brk",
+          "win_rate": 0.3556,
+          "oos_win_rate": 0.6944,
+          "expectancy": -0.3422,
+          "oos_expectancy": 0.2847,
+          "oos_signals": 36,
+          "score": 0.2023
+        },
+        {
+          "spec": "mom_1 AND rsi_7_30_70_rev IF rsi_14_40_60_rev",
+          "primary": "mom_1",
+          "secondary": "rsi_7_30_70_rev",
+          "filter": "rsi_14_40_60_rev",
+          "win_rate": 0.5778,
+          "oos_win_rate": 0.7273,
+          "expectancy": 0.0689,
+          "oos_expectancy": 0.3455,
+          "oos_signals": 33,
+          "score": 0.1994
+        }
+      ],
+      "bars": 2000
+    },
+    "USDCHF_otc": {
+      "best": {
+        "spec": "slope_5 AND range_15 IF atrbrk_14_0.5",
+        "primary": "slope_5",
+        "secondary": "range_15",
+        "filter": "atrbrk_14_0.5",
+        "win_rate": 0.4,
+        "oos_win_rate": 0.6364,
+        "expectancy": -0.26,
+        "oos_expectancy": 0.1773,
+        "oos_signals": 33,
+        "score": 0.0897
+      },
+      "top": [
+        {
+          "spec": "slope_5 AND range_15 IF atrbrk_14_0.5",
+          "primary": "slope_5",
+          "secondary": "range_15",
+          "filter": "atrbrk_14_0.5",
+          "win_rate": 0.4,
+          "oos_win_rate": 0.6364,
+          "expectancy": -0.26,
+          "oos_expectancy": 0.1773,
+          "oos_signals": 33,
+          "score": 0.0897
+        },
+        {
+          "spec": "rsi_14_30_70_trend AND atrbrk_14_0.5 IF streak_2",
+          "primary": "rsi_14_30_70_trend",
+          "secondary": "atrbrk_14_0.5",
+          "filter": "streak_2",
+          "win_rate": 0.5581,
+          "oos_win_rate": 0.5,
+          "expectancy": 0.0326,
+          "oos_expectancy": -0.075,
+          "oos_signals": 30,
+          "score": 0.0846
+        },
+        {
+          "spec": "rsi_7_40_60_rev AND atrbrk_14_0.5",
+          "primary": "rsi_7_40_60_rev",
+          "secondary": "atrbrk_14_0.5",
+          "filter": "",
+          "win_rate": 0.5833,
+          "oos_win_rate": 0.6129,
+          "expectancy": 0.0792,
+          "oos_expectancy": 0.1339,
+          "oos_signals": 31,
+          "score": 0.0844
+        },
+        {
+          "spec": "slope_5 AND range_15 IF mom_8",
+          "primary": "slope_5",
+          "secondary": "range_15",
+          "filter": "mom_8",
+          "win_rate": 0.4773,
+          "oos_win_rate": 0.5952,
+          "expectancy": -0.117,
+          "oos_expectancy": 0.1012,
+          "oos_signals": 84,
+          "score": 0.0787
+        },
+        {
+          "spec": "rsi_7_40_60_rev AND atrbrk_14_0.5 IF mom_1",
+          "primary": "rsi_7_40_60_rev",
+          "secondary": "atrbrk_14_0.5",
+          "filter": "mom_1",
+          "win_rate": 0.5833,
+          "oos_win_rate": 0.6129,
+          "expectancy": 0.0792,
+          "oos_expectancy": 0.1339,
+          "oos_signals": 31,
+          "score": 0.0784
         }
       ],
       "bars": 2000
@@ -781,12 +2244,12 @@
         "primary": "emacross_5_13",
         "secondary": "macd_8_21_5",
         "filter": "atrbrk_14_0.5",
-        "win_rate": 0.4419,
-        "oos_win_rate": 0.7179,
-        "expectancy": -0.1826,
-        "oos_expectancy": 0.3282,
-        "oos_signals": 39,
-        "score": 0.2077
+        "win_rate": 0.4545,
+        "oos_win_rate": 0.7027,
+        "expectancy": -0.1591,
+        "oos_expectancy": 0.3,
+        "oos_signals": 37,
+        "score": 0.1863
       },
       "top": [
         {
@@ -794,137 +2257,137 @@
           "primary": "emacross_5_13",
           "secondary": "macd_8_21_5",
           "filter": "atrbrk_14_0.5",
-          "win_rate": 0.4419,
-          "oos_win_rate": 0.7179,
-          "expectancy": -0.1826,
-          "oos_expectancy": 0.3282,
-          "oos_signals": 39,
-          "score": 0.2077
+          "win_rate": 0.4545,
+          "oos_win_rate": 0.7027,
+          "expectancy": -0.1591,
+          "oos_expectancy": 0.3,
+          "oos_signals": 37,
+          "score": 0.1863
         },
         {
           "spec": "emacross_5_13 AND atrbrk_14_0.5 IF range_15",
           "primary": "emacross_5_13",
           "secondary": "atrbrk_14_0.5",
           "filter": "range_15",
-          "win_rate": 0.5278,
-          "oos_win_rate": 0.7105,
-          "expectancy": -0.0236,
-          "oos_expectancy": 0.3145,
-          "oos_signals": 38,
-          "score": 0.2015
+          "win_rate": 0.5405,
+          "oos_win_rate": 0.6944,
+          "expectancy": 0.0,
+          "oos_expectancy": 0.2847,
+          "oos_signals": 36,
+          "score": 0.1773
         },
         {
-          "spec": "mom_5 AND emacross_5_13 IF range_15",
-          "primary": "mom_5",
-          "secondary": "emacross_5_13",
-          "filter": "range_15",
-          "win_rate": 0.5349,
-          "oos_win_rate": 0.6977,
-          "expectancy": -0.0105,
-          "oos_expectancy": 0.2907,
-          "oos_signals": 43,
-          "score": 0.1941
-        },
-        {
-          "spec": "emacross_5_13 AND rsi_7_40_60_trend IF atrbrk_14_0.5",
+          "spec": "emacross_5_13 AND rsi_7_40_60_trend IF mom_5",
           "primary": "emacross_5_13",
           "secondary": "rsi_7_40_60_trend",
-          "filter": "atrbrk_14_0.5",
-          "win_rate": 0.5429,
-          "oos_win_rate": 0.6944,
-          "expectancy": 0.0043,
-          "oos_expectancy": 0.2847,
-          "oos_signals": 36,
-          "score": 0.1831
+          "filter": "mom_5",
+          "win_rate": 0.5,
+          "oos_win_rate": 0.675,
+          "expectancy": -0.075,
+          "oos_expectancy": 0.2488,
+          "oos_signals": 40,
+          "score": 0.158
         },
         {
-          "spec": "emacross_5_13 AND atrbrk_14_0.5 IF rsi_7_40_60_rev",
+          "spec": "emacross_5_13 AND macd_8_21_5 IF rsi_7_40_60_rev",
           "primary": "emacross_5_13",
-          "secondary": "atrbrk_14_0.5",
+          "secondary": "macd_8_21_5",
           "filter": "rsi_7_40_60_rev",
-          "win_rate": 0.5429,
-          "oos_win_rate": 0.6944,
-          "expectancy": 0.0043,
-          "oos_expectancy": 0.2847,
-          "oos_signals": 36,
-          "score": 0.1831
+          "win_rate": 0.4872,
+          "oos_win_rate": 0.6757,
+          "expectancy": -0.0987,
+          "oos_expectancy": 0.25,
+          "oos_signals": 37,
+          "score": 0.1483
+        },
+        {
+          "spec": "emacross_5_13 AND macd_8_21_5 IF rsi_7_40_60_trend",
+          "primary": "emacross_5_13",
+          "secondary": "macd_8_21_5",
+          "filter": "rsi_7_40_60_trend",
+          "win_rate": 0.4872,
+          "oos_win_rate": 0.6757,
+          "expectancy": -0.0987,
+          "oos_expectancy": 0.25,
+          "oos_signals": 37,
+          "score": 0.1483
         }
       ],
       "bars": 2000
     },
     "USDDZD_otc": {
       "best": {
-        "spec": "mom_5 AND rsi_14_40_60_rev IF mom_2",
-        "primary": "mom_5",
-        "secondary": "rsi_14_40_60_rev",
-        "filter": "mom_2",
-        "win_rate": 0.6279,
-        "oos_win_rate": 0.6774,
-        "expectancy": 0.1616,
-        "oos_expectancy": 0.2532,
-        "oos_signals": 31,
-        "score": 0.2228
+        "spec": "rsi_14_40_60_rev AND slope_5",
+        "primary": "rsi_14_40_60_rev",
+        "secondary": "slope_5",
+        "filter": "",
+        "win_rate": 0.4528,
+        "oos_win_rate": 0.7,
+        "expectancy": -0.1623,
+        "oos_expectancy": 0.295,
+        "oos_signals": 40,
+        "score": 0.2268
       },
       "top": [
-        {
-          "spec": "mom_5 AND rsi_14_40_60_rev IF mom_2",
-          "primary": "mom_5",
-          "secondary": "rsi_14_40_60_rev",
-          "filter": "mom_2",
-          "win_rate": 0.6279,
-          "oos_win_rate": 0.6774,
-          "expectancy": 0.1616,
-          "oos_expectancy": 0.2532,
-          "oos_signals": 31,
-          "score": 0.2228
-        },
         {
           "spec": "rsi_14_40_60_rev AND slope_5",
           "primary": "rsi_14_40_60_rev",
           "secondary": "slope_5",
           "filter": "",
-          "win_rate": 0.4667,
-          "oos_win_rate": 0.6829,
-          "expectancy": -0.1367,
-          "oos_expectancy": 0.2634,
-          "oos_signals": 41,
-          "score": 0.1992
-        },
-        {
-          "spec": "mom_3 AND range_15 IF mom_2",
-          "primary": "mom_3",
-          "secondary": "range_15",
-          "filter": "mom_2",
-          "win_rate": 0.5093,
-          "oos_win_rate": 0.6778,
-          "expectancy": -0.0579,
-          "oos_expectancy": 0.2539,
-          "oos_signals": 90,
-          "score": 0.1958
-        },
-        {
-          "spec": "mom_3 AND range_15 IF mom_5",
-          "primary": "mom_3",
-          "secondary": "range_15",
-          "filter": "mom_5",
-          "win_rate": 0.514,
-          "oos_win_rate": 0.6778,
-          "expectancy": -0.0491,
-          "oos_expectancy": 0.2539,
-          "oos_signals": 90,
-          "score": 0.1958
+          "win_rate": 0.4528,
+          "oos_win_rate": 0.7,
+          "expectancy": -0.1623,
+          "oos_expectancy": 0.295,
+          "oos_signals": 40,
+          "score": 0.2268
         },
         {
           "spec": "rsi_14_40_60_rev AND slope_5 IF mom_2",
           "primary": "rsi_14_40_60_rev",
           "secondary": "slope_5",
           "filter": "mom_2",
-          "win_rate": 0.4746,
-          "oos_win_rate": 0.6829,
-          "expectancy": -0.122,
-          "oos_expectancy": 0.2634,
-          "oos_signals": 41,
-          "score": 0.1932
+          "win_rate": 0.4615,
+          "oos_win_rate": 0.7,
+          "expectancy": -0.1462,
+          "oos_expectancy": 0.295,
+          "oos_signals": 40,
+          "score": 0.2208
+        },
+        {
+          "spec": "rsi_14_40_60_rev AND slope_5 IF mom_3",
+          "primary": "rsi_14_40_60_rev",
+          "secondary": "slope_5",
+          "filter": "mom_3",
+          "win_rate": 0.4314,
+          "oos_win_rate": 0.7,
+          "expectancy": -0.202,
+          "oos_expectancy": 0.295,
+          "oos_signals": 40,
+          "score": 0.2208
+        },
+        {
+          "spec": "rsi_14_40_60_rev AND slope_5 IF mom_5",
+          "primary": "rsi_14_40_60_rev",
+          "secondary": "slope_5",
+          "filter": "mom_5",
+          "win_rate": 0.451,
+          "oos_win_rate": 0.7,
+          "expectancy": -0.1657,
+          "oos_expectancy": 0.295,
+          "oos_signals": 40,
+          "score": 0.2208
+        },
+        {
+          "spec": "rsi_14_40_60_rev AND slope_5 IF mom_8",
+          "primary": "rsi_14_40_60_rev",
+          "secondary": "slope_5",
+          "filter": "mom_8",
+          "win_rate": 0.4528,
+          "oos_win_rate": 0.7,
+          "expectancy": -0.1623,
+          "oos_expectancy": 0.295,
+          "oos_signals": 40,
+          "score": 0.2208
         }
       ],
       "bars": 2000
@@ -935,9 +2398,9 @@
         "primary": "rsi_14_30_70_rev",
         "secondary": "bb_20_2.0_rev",
         "filter": "stoch_14_3_20_80",
-        "win_rate": 0.5366,
+        "win_rate": 0.5833,
         "oos_win_rate": 0.75,
-        "expectancy": -0.0073,
+        "expectancy": 0.0792,
         "oos_expectancy": 0.3875,
         "oos_signals": 32,
         "score": 0.2603
@@ -948,9 +2411,9 @@
           "primary": "rsi_14_30_70_rev",
           "secondary": "bb_20_2.0_rev",
           "filter": "stoch_14_3_20_80",
-          "win_rate": 0.5366,
+          "win_rate": 0.5833,
           "oos_win_rate": 0.75,
-          "expectancy": -0.0073,
+          "expectancy": 0.0792,
           "oos_expectancy": 0.3875,
           "oos_signals": 32,
           "score": 0.2603
@@ -960,9 +2423,9 @@
           "primary": "rsi_14_30_70_rev",
           "secondary": "stoch_14_3_20_80",
           "filter": "bb_20_2.0_rev",
-          "win_rate": 0.5366,
+          "win_rate": 0.5833,
           "oos_win_rate": 0.75,
-          "expectancy": -0.0073,
+          "expectancy": 0.0792,
           "oos_expectancy": 0.3875,
           "oos_signals": 32,
           "score": 0.2603
@@ -972,9 +2435,9 @@
           "primary": "rsi_14_30_70_rev",
           "secondary": "stoch_14_3_20_80",
           "filter": "bb_20_2.0_brk",
-          "win_rate": 0.5366,
+          "win_rate": 0.5833,
           "oos_win_rate": 0.75,
-          "expectancy": -0.0073,
+          "expectancy": 0.0792,
           "oos_expectancy": 0.3875,
           "oos_signals": 32,
           "score": 0.2603
@@ -984,9 +2447,9 @@
           "primary": "rsi_14_30_70_rev",
           "secondary": "bb_20_2.0_rev",
           "filter": "",
-          "win_rate": 0.5349,
+          "win_rate": 0.5789,
           "oos_win_rate": 0.7273,
-          "expectancy": -0.0105,
+          "expectancy": 0.0711,
           "oos_expectancy": 0.3455,
           "oos_signals": 33,
           "score": 0.2494
@@ -996,9 +2459,9 @@
           "primary": "rsi_14_30_70_rev",
           "secondary": "",
           "filter": "bb_20_2.0_rev",
-          "win_rate": 0.5349,
+          "win_rate": 0.5789,
           "oos_win_rate": 0.7273,
-          "expectancy": -0.0105,
+          "expectancy": 0.0711,
           "oos_expectancy": 0.3455,
           "oos_signals": 33,
           "score": 0.2494
@@ -1008,65 +2471,53 @@
     },
     "USDIDR_otc": {
       "best": {
-        "spec": "ema_5_13 AND emacross_3_8 IF atrbrk_14_0.5",
-        "primary": "ema_5_13",
-        "secondary": "emacross_3_8",
-        "filter": "atrbrk_14_0.5",
-        "win_rate": 0.6226,
-        "oos_win_rate": 0.6571,
-        "expectancy": 0.1519,
-        "oos_expectancy": 0.2157,
-        "oos_signals": 35,
-        "score": 0.1574
+        "spec": "ema_5_20 AND emacross_5_13",
+        "primary": "ema_5_20",
+        "secondary": "emacross_5_13",
+        "filter": "",
+        "win_rate": 0.5208,
+        "oos_win_rate": 0.6562,
+        "expectancy": -0.0365,
+        "oos_expectancy": 0.2141,
+        "oos_signals": 32,
+        "score": 0.1732
       },
       "top": [
-        {
-          "spec": "ema_5_13 AND emacross_3_8 IF atrbrk_14_0.5",
-          "primary": "ema_5_13",
-          "secondary": "emacross_3_8",
-          "filter": "atrbrk_14_0.5",
-          "win_rate": 0.6226,
-          "oos_win_rate": 0.6571,
-          "expectancy": 0.1519,
-          "oos_expectancy": 0.2157,
-          "oos_signals": 35,
-          "score": 0.1574
-        },
         {
           "spec": "ema_5_20 AND emacross_5_13",
           "primary": "ema_5_20",
           "secondary": "emacross_5_13",
           "filter": "",
-          "win_rate": 0.5217,
-          "oos_win_rate": 0.6552,
-          "expectancy": -0.0348,
-          "oos_expectancy": 0.2121,
-          "oos_signals": 29,
-          "score": 0.1491
+          "win_rate": 0.5208,
+          "oos_win_rate": 0.6562,
+          "expectancy": -0.0365,
+          "oos_expectancy": 0.2141,
+          "oos_signals": 32,
+          "score": 0.1732
         },
         {
           "spec": "ema_5_20 AND emacross_5_13 IF mom_2",
           "primary": "ema_5_20",
           "secondary": "emacross_5_13",
           "filter": "mom_2",
-          "win_rate": 0.5333,
-          "oos_win_rate": 0.6552,
-          "expectancy": -0.0133,
-          "oos_expectancy": 0.2121,
-          "oos_signals": 29,
-          "score": 0.1431
+          "win_rate": 0.5319,
+          "oos_win_rate": 0.6562,
+          "expectancy": -0.016,
+          "oos_expectancy": 0.2141,
+          "oos_signals": 32,
+          "score": 0.1672
         },
         {
           "spec": "ema_5_20 AND emacross_5_13 IF mom_3",
           "primary": "ema_5_20",
           "secondary": "emacross_5_13",
           "filter": "mom_3",
-          "win_rate": 0.5333,
-          "oos_win_rate": 0.6552,
-          "expectancy": -0.0133,
-          "oos_expectancy": 0.2121,
-          "oos_signals": 29,
-          "score": 0.1431
+          "win_rate": 0.5319,
+          "oos_win_rate": 0.6562,
+          "expectancy": -0.016,
+          "oos_expectancy": 0.2141,
+          "oos_signals": 32,
+          "score": 0.1672
         },
         {
           "spec": "ema_5_20 AND emacross_5_13 IF mom_5",
@@ -1074,14 +2525,26 @@
           "secondary": "emacross_5_13",
           "filter": "mom_5",
           "win_rate": 0.5333,
-          "oos_win_rate": 0.6552,
+          "oos_win_rate": 0.6562,
           "expectancy": -0.0133,
-          "oos_expectancy": 0.2121,
-          "oos_signals": 29,
-          "score": 0.1431
+          "oos_expectancy": 0.2141,
+          "oos_signals": 32,
+          "score": 0.1672
+        },
+        {
+          "spec": "ema_5_20 AND emacross_5_13 IF mom_8",
+          "primary": "ema_5_20",
+          "secondary": "emacross_5_13",
+          "filter": "mom_8",
+          "win_rate": 0.5455,
+          "oos_win_rate": 0.6562,
+          "expectancy": 0.0091,
+          "oos_expectancy": 0.2141,
+          "oos_signals": 32,
+          "score": 0.1672
         }
       ],
-      "bars": 1999
+      "bars": 2000
     },
     "USDINR_otc": {
       "best": {
@@ -1089,12 +2552,12 @@
         "primary": "range_15",
         "secondary": "streak_2",
         "filter": "",
-        "win_rate": 0.475,
-        "oos_win_rate": 0.8125,
-        "expectancy": -0.1213,
-        "oos_expectancy": 0.5031,
-        "oos_signals": 32,
-        "score": 0.3162
+        "win_rate": 0.4878,
+        "oos_win_rate": 0.7879,
+        "expectancy": -0.0976,
+        "oos_expectancy": 0.4576,
+        "oos_signals": 33,
+        "score": 0.2792
       },
       "top": [
         {
@@ -1102,63 +2565,140 @@
           "primary": "range_15",
           "secondary": "streak_2",
           "filter": "",
-          "win_rate": 0.475,
-          "oos_win_rate": 0.8125,
-          "expectancy": -0.1213,
-          "oos_expectancy": 0.5031,
-          "oos_signals": 32,
-          "score": 0.3162
+          "win_rate": 0.4878,
+          "oos_win_rate": 0.7879,
+          "expectancy": -0.0976,
+          "oos_expectancy": 0.4576,
+          "oos_signals": 33,
+          "score": 0.2792
         },
         {
           "spec": "range_15 AND streak_2 IF mom_1",
           "primary": "range_15",
           "secondary": "streak_2",
           "filter": "mom_1",
-          "win_rate": 0.475,
-          "oos_win_rate": 0.8125,
-          "expectancy": -0.1213,
-          "oos_expectancy": 0.5031,
-          "oos_signals": 32,
-          "score": 0.3102
+          "win_rate": 0.4878,
+          "oos_win_rate": 0.7879,
+          "expectancy": -0.0976,
+          "oos_expectancy": 0.4576,
+          "oos_signals": 33,
+          "score": 0.2732
         },
         {
           "spec": "range_15 AND streak_2 IF mom_2",
           "primary": "range_15",
           "secondary": "streak_2",
           "filter": "mom_2",
-          "win_rate": 0.475,
-          "oos_win_rate": 0.8125,
-          "expectancy": -0.1213,
-          "oos_expectancy": 0.5031,
-          "oos_signals": 32,
-          "score": 0.3102
+          "win_rate": 0.4878,
+          "oos_win_rate": 0.7879,
+          "expectancy": -0.0976,
+          "oos_expectancy": 0.4576,
+          "oos_signals": 33,
+          "score": 0.2732
         },
         {
           "spec": "range_15 AND streak_2 IF mom_5",
           "primary": "range_15",
           "secondary": "streak_2",
           "filter": "mom_5",
-          "win_rate": 0.4872,
-          "oos_win_rate": 0.8125,
-          "expectancy": -0.0987,
-          "oos_expectancy": 0.5031,
-          "oos_signals": 32,
-          "score": 0.3102
+          "win_rate": 0.5,
+          "oos_win_rate": 0.7879,
+          "expectancy": -0.075,
+          "oos_expectancy": 0.4576,
+          "oos_signals": 33,
+          "score": 0.2732
         },
         {
           "spec": "range_15 AND streak_2 IF mom_8",
           "primary": "range_15",
           "secondary": "streak_2",
           "filter": "mom_8",
-          "win_rate": 0.475,
-          "oos_win_rate": 0.8125,
-          "expectancy": -0.1213,
-          "oos_expectancy": 0.5031,
-          "oos_signals": 32,
-          "score": 0.3102
+          "win_rate": 0.4878,
+          "oos_win_rate": 0.7879,
+          "expectancy": -0.0976,
+          "oos_expectancy": 0.4576,
+          "oos_signals": 33,
+          "score": 0.2732
         }
       ],
-      "bars": 1999
+      "bars": 2000
+    },
+    "USDJPY_otc": {
+      "best": {
+        "spec": "rsi_14_30_70_rev AND bb_10_1.5_rev IF streak_2",
+        "primary": "rsi_14_30_70_rev",
+        "secondary": "bb_10_1.5_rev",
+        "filter": "streak_2",
+        "win_rate": 0.4231,
+        "oos_win_rate": 0.7429,
+        "expectancy": -0.2173,
+        "oos_expectancy": 0.3743,
+        "oos_signals": 35,
+        "score": 0.2489
+      },
+      "top": [
+        {
+          "spec": "rsi_14_30_70_rev AND bb_10_1.5_rev IF streak_2",
+          "primary": "rsi_14_30_70_rev",
+          "secondary": "bb_10_1.5_rev",
+          "filter": "streak_2",
+          "win_rate": 0.4231,
+          "oos_win_rate": 0.7429,
+          "expectancy": -0.2173,
+          "oos_expectancy": 0.3743,
+          "oos_signals": 35,
+          "score": 0.2489
+        },
+        {
+          "spec": "rsi_14_30_70_rev AND bb_20_1.5_rev IF streak_2",
+          "primary": "rsi_14_30_70_rev",
+          "secondary": "bb_20_1.5_rev",
+          "filter": "streak_2",
+          "win_rate": 0.3966,
+          "oos_win_rate": 0.725,
+          "expectancy": -0.2664,
+          "oos_expectancy": 0.3412,
+          "oos_signals": 40,
+          "score": 0.2473
+        },
+        {
+          "spec": "rsi_14_30_70_rev AND stoch_14_3_20_80 IF streak_2",
+          "primary": "rsi_14_30_70_rev",
+          "secondary": "stoch_14_3_20_80",
+          "filter": "streak_2",
+          "win_rate": 0.381,
+          "oos_win_rate": 0.6667,
+          "expectancy": -0.2952,
+          "oos_expectancy": 0.2333,
+          "oos_signals": 54,
+          "score": 0.2347
+        },
+        {
+          "spec": "rsi_14_30_70_rev AND range_15 IF streak_2",
+          "primary": "rsi_14_30_70_rev",
+          "secondary": "range_15",
+          "filter": "streak_2",
+          "win_rate": 0.3906,
+          "oos_win_rate": 0.6607,
+          "expectancy": -0.2773,
+          "oos_expectancy": 0.2223,
+          "oos_signals": 56,
+          "score": 0.2338
+        },
+        {
+          "spec": "rsi_7_40_60_rev AND rsi_14_30_70_rev IF streak_2",
+          "primary": "rsi_7_40_60_rev",
+          "secondary": "rsi_14_30_70_rev",
+          "filter": "streak_2",
+          "win_rate": 0.3906,
+          "oos_win_rate": 0.6607,
+          "expectancy": -0.2773,
+          "oos_expectancy": 0.2223,
+          "oos_signals": 56,
+          "score": 0.2338
+        }
+      ],
+      "bars": 2000
     },
     "USDMXN_otc": {
       "best": {
@@ -1166,12 +2706,12 @@
         "primary": "ema_12_26",
         "secondary": "bb_10_2.0_brk",
         "filter": "streak_2",
-        "win_rate": 0.4792,
+        "win_rate": 0.4667,
         "oos_win_rate": 0.6481,
-        "expectancy": -0.1135,
+        "expectancy": -0.1367,
         "oos_expectancy": 0.1991,
         "oos_signals": 54,
-        "score": 0.14
+        "score": 0.1406
       },
       "top": [
         {
@@ -1179,137 +2719,137 @@
           "primary": "ema_12_26",
           "secondary": "bb_10_2.0_brk",
           "filter": "streak_2",
-          "win_rate": 0.4792,
+          "win_rate": 0.4667,
           "oos_win_rate": 0.6481,
-          "expectancy": -0.1135,
+          "expectancy": -0.1367,
           "oos_expectancy": 0.1991,
           "oos_signals": 54,
-          "score": 0.14
-        },
-        {
-          "spec": "ema_8_21 AND emacross_3_8 IF slope_5",
-          "primary": "ema_8_21",
-          "secondary": "emacross_3_8",
-          "filter": "slope_5",
-          "win_rate": 0.5122,
-          "oos_win_rate": 0.6667,
-          "expectancy": -0.0524,
-          "oos_expectancy": 0.2333,
-          "oos_signals": 39,
-          "score": 0.137
+          "score": 0.1406
         },
         {
           "spec": "bb_10_2.0_brk AND streak_2 IF stoch_14_3_20_80",
           "primary": "bb_10_2.0_brk",
           "secondary": "streak_2",
           "filter": "stoch_14_3_20_80",
-          "win_rate": 0.4348,
+          "win_rate": 0.4186,
           "oos_win_rate": 0.65,
-          "expectancy": -0.1957,
+          "expectancy": -0.2256,
           "oos_expectancy": 0.2025,
           "oos_signals": 40,
-          "score": 0.137
-        },
-        {
-          "spec": "ema_12_26 AND emacross_3_8 IF slope_5",
-          "primary": "ema_12_26",
-          "secondary": "emacross_3_8",
-          "filter": "slope_5",
-          "win_rate": 0.5102,
-          "oos_win_rate": 0.6579,
-          "expectancy": -0.0561,
-          "oos_expectancy": 0.2171,
-          "oos_signals": 38,
-          "score": 0.1295
+          "score": 0.1396
         },
         {
           "spec": "sma_10_30 AND bb_10_2.0_brk IF streak_2",
           "primary": "sma_10_30",
           "secondary": "bb_10_2.0_brk",
           "filter": "streak_2",
-          "win_rate": 0.4615,
+          "win_rate": 0.4444,
           "oos_win_rate": 0.6327,
-          "expectancy": -0.1462,
+          "expectancy": -0.1778,
           "oos_expectancy": 0.1704,
           "oos_signals": 49,
-          "score": 0.1285
+          "score": 0.1243
+        },
+        {
+          "spec": "bb_10_2.0_brk AND streak_2 IF rsi_7_30_70_rev",
+          "primary": "bb_10_2.0_brk",
+          "secondary": "streak_2",
+          "filter": "rsi_7_30_70_rev",
+          "win_rate": 0.4167,
+          "oos_win_rate": 0.6429,
+          "expectancy": -0.2292,
+          "oos_expectancy": 0.1893,
+          "oos_signals": 56,
+          "score": 0.1226
+        },
+        {
+          "spec": "bb_10_2.0_brk AND streak_2 IF rsi_7_30_70_trend",
+          "primary": "bb_10_2.0_brk",
+          "secondary": "streak_2",
+          "filter": "rsi_7_30_70_trend",
+          "win_rate": 0.4167,
+          "oos_win_rate": 0.6429,
+          "expectancy": -0.2292,
+          "oos_expectancy": 0.1893,
+          "oos_signals": 56,
+          "score": 0.1226
         }
       ],
       "bars": 2000
     },
     "USDPKR_otc": {
       "best": {
-        "spec": "ema_8_21 AND emacross_3_8 IF mom_5",
-        "primary": "ema_8_21",
-        "secondary": "emacross_3_8",
-        "filter": "mom_5",
-        "win_rate": 0.4468,
-        "oos_win_rate": 0.6,
-        "expectancy": -0.1734,
-        "oos_expectancy": 0.11,
-        "oos_signals": 40,
-        "score": 0.1677
+        "spec": "stoch_14_3_20_80 AND slope_5 IF range_15",
+        "primary": "stoch_14_3_20_80",
+        "secondary": "slope_5",
+        "filter": "range_15",
+        "win_rate": 0.4595,
+        "oos_win_rate": 0.7097,
+        "expectancy": -0.15,
+        "oos_expectancy": 0.3129,
+        "oos_signals": 31,
+        "score": 0.1905
       },
       "top": [
         {
-          "spec": "ema_8_21 AND emacross_3_8 IF mom_5",
-          "primary": "ema_8_21",
-          "secondary": "emacross_3_8",
-          "filter": "mom_5",
-          "win_rate": 0.4468,
-          "oos_win_rate": 0.6,
-          "expectancy": -0.1734,
-          "oos_expectancy": 0.11,
-          "oos_signals": 40,
-          "score": 0.1677
-        },
-        {
-          "spec": "ema_12_26 AND emacross_3_8 IF mom_5",
-          "primary": "ema_12_26",
-          "secondary": "emacross_3_8",
-          "filter": "mom_5",
-          "win_rate": 0.5,
-          "oos_win_rate": 0.6364,
-          "expectancy": -0.075,
-          "oos_expectancy": 0.1773,
-          "oos_signals": 44,
-          "score": 0.1575
-        },
-        {
-          "spec": "emacross_3_8 AND sma_10_30 IF mom_5",
-          "primary": "emacross_3_8",
-          "secondary": "sma_10_30",
-          "filter": "mom_5",
-          "win_rate": 0.4167,
-          "oos_win_rate": 0.5897,
-          "expectancy": -0.2292,
-          "oos_expectancy": 0.091,
-          "oos_signals": 39,
-          "score": 0.1539
+          "spec": "stoch_14_3_20_80 AND slope_5 IF range_15",
+          "primary": "stoch_14_3_20_80",
+          "secondary": "slope_5",
+          "filter": "range_15",
+          "win_rate": 0.4595,
+          "oos_win_rate": 0.7097,
+          "expectancy": -0.15,
+          "oos_expectancy": 0.3129,
+          "oos_signals": 31,
+          "score": 0.1905
         },
         {
           "spec": "ema_8_21 AND emacross_3_8",
           "primary": "ema_8_21",
           "secondary": "emacross_3_8",
           "filter": "",
-          "win_rate": 0.4706,
-          "oos_win_rate": 0.5854,
-          "expectancy": -0.1294,
-          "oos_expectancy": 0.0829,
-          "oos_signals": 41,
-          "score": 0.1486
+          "win_rate": 0.4615,
+          "oos_win_rate": 0.5952,
+          "expectancy": -0.1462,
+          "oos_expectancy": 0.1012,
+          "oos_signals": 42,
+          "score": 0.184
         },
         {
           "spec": "ema_8_21 AND emacross_3_8 IF mom_1",
           "primary": "ema_8_21",
           "secondary": "emacross_3_8",
           "filter": "mom_1",
-          "win_rate": 0.48,
-          "oos_win_rate": 0.5854,
-          "expectancy": -0.112,
-          "oos_expectancy": 0.0829,
-          "oos_signals": 41,
-          "score": 0.1426
+          "win_rate": 0.4706,
+          "oos_win_rate": 0.5952,
+          "expectancy": -0.1294,
+          "oos_expectancy": 0.1012,
+          "oos_signals": 42,
+          "score": 0.178
+        },
+        {
+          "spec": "ema_8_21 AND emacross_3_8 IF mom_3",
+          "primary": "ema_8_21",
+          "secondary": "emacross_3_8",
+          "filter": "mom_3",
+          "win_rate": 0.451,
+          "oos_win_rate": 0.5952,
+          "expectancy": -0.1657,
+          "oos_expectancy": 0.1012,
+          "oos_signals": 42,
+          "score": 0.178
+        },
+        {
+          "spec": "ema_8_21 AND emacross_3_8 IF mom_5",
+          "primary": "ema_8_21",
+          "secondary": "emacross_3_8",
+          "filter": "mom_5",
+          "win_rate": 0.4468,
+          "oos_win_rate": 0.5952,
+          "expectancy": -0.1734,
+          "oos_expectancy": 0.1012,
+          "oos_signals": 42,
+          "score": 0.178
         }
       ],
       "bars": 2000
@@ -1320,12 +2860,12 @@
         "primary": "macd_8_21_5",
         "secondary": "stoch_14_3_20_80",
         "filter": "",
-        "win_rate": 0.5366,
+        "win_rate": 0.525,
         "oos_win_rate": 0.7857,
-        "expectancy": -0.0073,
+        "expectancy": -0.0287,
         "oos_expectancy": 0.4536,
         "oos_signals": 28,
-        "score": 0.2679
+        "score": 0.2966
       },
       "top": [
         {
@@ -1333,63 +2873,63 @@
           "primary": "macd_8_21_5",
           "secondary": "stoch_14_3_20_80",
           "filter": "",
-          "win_rate": 0.5366,
+          "win_rate": 0.525,
           "oos_win_rate": 0.7857,
-          "expectancy": -0.0073,
+          "expectancy": -0.0287,
           "oos_expectancy": 0.4536,
           "oos_signals": 28,
-          "score": 0.2679
+          "score": 0.2966
         },
         {
           "spec": "macd_8_21_5 AND stoch_14_3_20_80 IF mom_2",
           "primary": "macd_8_21_5",
           "secondary": "stoch_14_3_20_80",
           "filter": "mom_2",
-          "win_rate": 0.5385,
+          "win_rate": 0.5263,
           "oos_win_rate": 0.7857,
-          "expectancy": -0.0038,
+          "expectancy": -0.0263,
           "oos_expectancy": 0.4536,
           "oos_signals": 28,
-          "score": 0.2619
+          "score": 0.2906
         },
         {
           "spec": "macd_8_21_5 AND stoch_14_3_20_80 IF mom_3",
           "primary": "macd_8_21_5",
           "secondary": "stoch_14_3_20_80",
           "filter": "mom_3",
-          "win_rate": 0.5366,
+          "win_rate": 0.525,
           "oos_win_rate": 0.7857,
-          "expectancy": -0.0073,
+          "expectancy": -0.0287,
           "oos_expectancy": 0.4536,
           "oos_signals": 28,
-          "score": 0.2619
+          "score": 0.2906
         },
         {
           "spec": "macd_8_21_5 AND stoch_14_3_20_80 IF mom_5",
           "primary": "macd_8_21_5",
           "secondary": "stoch_14_3_20_80",
           "filter": "mom_5",
-          "win_rate": 0.525,
+          "win_rate": 0.5128,
           "oos_win_rate": 0.7857,
-          "expectancy": -0.0287,
+          "expectancy": -0.0513,
           "oos_expectancy": 0.4536,
           "oos_signals": 28,
-          "score": 0.2619
+          "score": 0.2906
         },
         {
           "spec": "macd_8_21_5 AND stoch_14_3_20_80 IF mom_8",
           "primary": "macd_8_21_5",
           "secondary": "stoch_14_3_20_80",
           "filter": "mom_8",
-          "win_rate": 0.5366,
+          "win_rate": 0.525,
           "oos_win_rate": 0.7857,
-          "expectancy": -0.0073,
+          "expectancy": -0.0287,
           "oos_expectancy": 0.4536,
           "oos_signals": 28,
-          "score": 0.2619
+          "score": 0.2906
         }
       ],
-      "bars": 1999
+      "bars": 2000
     }
   }
 }

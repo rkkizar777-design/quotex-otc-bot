@@ -19,6 +19,26 @@
     "USDPKR_otc",
     "USDIDR_otc",
     "USDINR_otc",
-    "USDZAR_otc"
+    "USDZAR_otc",
+    "AUDCHF_otc",
+    "EURGBP_otc",
+    "AUDCAD_otc",
+    "AUDJPY_otc",
+    "AUDUSD_otc",
+    "CADJPY_otc",
+    "CHFJPY_otc",
+    "EURAUD_otc",
+    "EURCAD_otc",
+    "EURCHF_otc",
+    "EURJPY_otc",
+    "EURUSD_otc",
+    "GBPAUD_otc",
+    "GBPCAD_otc",
+    "GBPCHF_otc",
+    "GBPJPY_otc",
+    "GBPUSD_otc",
+    "USDCAD_otc",
+    "USDCHF_otc",
+    "USDJPY_otc"
   ]
 }
