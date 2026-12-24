@@ -216,6 +216,7 @@ def _clock(epoch: int | str) -> str:
 def _header(ev: dict) -> list[str]:
     direction = "🔼 CALL " if ev.get("direction") == "UP" else "🔽 PUT "
     return [
+        "🧠✨ CandleMind",
         f"💳 {_symbol(ev.get('pair', ''))}",
         "🔥 M1",
         f"⌛️ {_clock(ev.get('trade_start', ''))}",
