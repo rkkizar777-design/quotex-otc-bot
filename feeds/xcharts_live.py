@@ -79,10 +79,12 @@ class XChartsLiveFeed(CandleFeed):
         self.mode = "websocket" if self.cfg.get("ws_url") else "rest_live"
         self.expiry = int(self.cfg.get("expiry_seconds") or 60)
         self.interval = str(self.cfg.get("interval") or "1m")
-        self.poll_every = float(self.cfg.get("poll_every", 1.5))
+        # low-bandwidth defaults for free/cloud backends (egress-safe)
+        self.poll_every = float(self.cfg.get("poll_every", 2.5))
         self.close_grace = float(self.cfg.get("close_grace", 2))
-        self.workers = int(self.cfg.get("workers", 16))
-        self.history_limit = int(self.cfg.get("history_limit", 600))
+        self.workers = int(self.cfg.get("workers", 8))
+        self.history_limit = int(self.cfg.get("history_limit", 120))
+        self.poll_limit = int(self.cfg.get("poll_limit", 2))
         self.tick_log_enabled = bool(self.cfg.get("log_ticks", True))
 
         self.headers = dict(REST_HEADERS)
@@ -224,7 +226,7 @@ class XChartsLiveFeed(CandleFeed):
 
     def _poll(self, emit: Callable[[Candle], None]) -> None:
         with ThreadPoolExecutor(max_workers=min(self.workers, max(1, len(self._pairs)))) as ex:
-            for pair, rows in ex.map(lambda p: self._fetch(p, 3), list(self._pairs)):
+            for pair, rows in ex.map(lambda p: self._fetch(p, self.poll_limit), list(self._pairs)):
                 self._process_rows(pair, rows, emit)
 
     def close(self) -> None:

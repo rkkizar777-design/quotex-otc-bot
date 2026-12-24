@@ -147,6 +147,9 @@ def main():
                 pairs=sorted(engine.strategies),
                 tick_log=os.path.join(ROOT, "logs", "ticks.csv"),
             )
+            # On small/cloud VMs, disable raw tick CSV to save disk/IO: set env BOT_TICK_LOG=0
+            if os.environ.get("BOT_TICK_LOG", "1") == "0":
+                feed.tick_log = ""
             feed_ref["obj"] = feed
             feed_ref["stale"] = False
             try:

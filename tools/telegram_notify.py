@@ -149,9 +149,20 @@ def _symbol(pair: str) -> str:
     return p
 
 
+def _tz_offset() -> dt.timedelta:
+    cfg = load_cfg()
+    try:
+        # default +1 (user local time); configurable in telegram.local.json
+        hours = float(cfg.get("tz_offset_hours", 1))
+    except (TypeError, ValueError):
+        hours = 1.0
+    return dt.timedelta(hours=hours)
+
+
 def _clock(epoch: int | str) -> str:
     try:
-        return dt.datetime.fromtimestamp(int(epoch), tz=dt.timezone.utc).strftime("%H:%M:%S")
+        t = dt.datetime.fromtimestamp(int(epoch), tz=dt.timezone.utc) + _tz_offset()
+        return t.strftime("%H:%M:%S")
     except (ValueError, TypeError):
         return str(epoch)
 
@@ -172,9 +183,8 @@ def format_signal(ev: dict, stats: dict | None = None) -> str:
 
 
 def format_result(ev: dict, stats: dict | None = None) -> str:
-    """Same 4 lines followed by the real 1m WIN/LOSS the moment the candle closes."""
-    won = ev.get("result") == "WIN"
-    return "\n".join(_header(ev) + ["✅ WIN" if won else "❌ LOSS"])
+    """Result is sent as a separate message after the 1m candle closes."""
+    return "✅ WIN" if ev.get("result") == "WIN" else "❌ LOSS"
 
 
 def _worker() -> None:
