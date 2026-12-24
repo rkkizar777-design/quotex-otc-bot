@@ -256,9 +256,27 @@ def _worker() -> None:
                 err = ""
                 try:
                     from tools.chart_image import render_result_chart
-                    from core.candles import Candle
+                    from core.candles import Candle, CandleStore
                     rows = (ev or {}).get("chart_candles") or []
-                    candles = [Candle(r["pair"], int(float(r["ts"])), float(r["open"]), float(r["high"]), float(r["low"]), float(r["close"]), int(float(r.get("expiry",60)))) for r in rows]
+                    if not rows:
+                        try:
+                            store = CandleStore(os.path.join(ROOT, "data", "candles"))
+                            hist = store.history((ev or {}).get("pair", ""))
+                            rows = [c.row() for c in hist[-5:]]
+                        except Exception:
+                            rows = []
+                    candles = []
+                    for r in rows:
+                        try:
+                            if not r or not r.get("ts"):
+                                continue
+                            candles.append(Candle(
+                                str(r["pair"]), int(float(r["ts"])),
+                                float(r["open"]), float(r["high"]), float(r["low"]), float(r["close"]),
+                                int(float(r.get("expiry", 60))),
+                            ))
+                        except (KeyError, TypeError, ValueError):
+                            continue
                     if candles:
                         cfg = load_cfg()
                         tz = float(cfg.get("tz_offset_hours", 1))

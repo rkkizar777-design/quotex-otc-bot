@@ -19,13 +19,23 @@ def _font(size: int):
 
 
 def render_result_chart(pair: str, candles: Sequence[Candle], result: str, tz_offset_hours: float = 1.0) -> bytes:
-    xs = list(candles)[-5:]
+    xs = [c for c in list(candles)[-5:] if c and float(getattr(c, "high", 0) or 0) > 0 and float(getattr(c, "low", 0) or 0) > 0]
     W, H = 900, 500
     img = Image.new("RGB", (W, H), (14, 20, 40))
     d = ImageDraw.Draw(img)
     small = _font(16)
     big = _font(28)
     padL, padR, padT, padB = 80, 40, 70, 60
+    symbol = pair[:-4].upper() + '-OTCq' if pair.endswith('_otc') else pair
+    res_col = (74, 222, 128) if result == 'WIN' else (251, 113, 133)
+    if not xs:
+        d.text((20, 18), f"{symbol}  M1  Result", fill=(235, 242, 255), font=big)
+        d.text((20, 90), "Waiting for live candle data...", fill=(251, 191, 36), font=big)
+        d.rectangle((W - 170, 12, W - 30, 52), fill=res_col)
+        d.text((W - 135 if result == 'WIN' else W - 145, 18), result, fill=(10, 15, 25), font=big)
+        bio = io.BytesIO()
+        img.save(bio, format='PNG')
+        return bio.getvalue()
     lo = min(c.low for c in xs)
     hi = max(c.high for c in xs)
     rng = max(hi - lo, 1e-9)

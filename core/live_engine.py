@@ -34,7 +34,7 @@ from .schedule import PairSchedule
 
 SIGNAL_FIELDS = ("decision_ts", "trade_start", "trade_end", "pair", "direction",
                  "strategy", "score", "oos_win_rate", "open", "close", "result")
-MIN_SIGNAL_GAP = 180  # 3 minutes; only when a good signal is detected
+MIN_SIGNAL_GAP = 240  # 4 minutes; only when a good signal is detected
 REBUILD_EVERY = 1800  # 30 minutes
 
 
@@ -56,6 +56,7 @@ class PrecisionSignalEngine:
                 csv.DictWriter(f, fieldnames=SIGNAL_FIELDS).writeheader()
         self.on_event = on_event
         self.pending: Optional[dict] = None
+        self.last_chart_candles = 0
         self.last_decision_ts = -10**9
         self.rows: List[dict] = []
         with open(self.results_path, newline="", encoding="utf-8") as f:
@@ -126,6 +127,7 @@ class PrecisionSignalEngine:
             "expiry_seconds": 60,
             "signal_offset_seconds": -30,
             "max_signal_gap_seconds": MIN_SIGNAL_GAP,
+            "last_chart_candles": self.last_chart_candles,
             "pending": self.pending,
             "recent": recent,
             "learning": self.weights.summary(),
@@ -231,6 +233,7 @@ class PrecisionSignalEngine:
             return None
         candidates = []
         be = 1.0 / (1.0 + self.payout / 100.0)
+        wd, hb, mo = slot_of(target_start)
         for pair, default in self.strategies.items():
             if not self.schedule.is_open(pair, decision_ts):
                 continue
@@ -354,9 +357,7 @@ class PrecisionSignalEngine:
             candidates = [fallback[0]]
         candidates.sort(key=lambda x: x[0], reverse=True)
         score, pair, direction, strat, d = candidates[0]
-        wd, hb, mo = slot_of(target_start)
         hist = self.store.history(pair)
-        x = features_at(hist, len(hist) - 1, 0, strat.oos_win_rate - 0.5)
         signal = {
             "decision_ts": decision_ts,
             "trade_start": target_start,
@@ -452,18 +453,19 @@ class PrecisionSignalEngine:
                     self.time_memory.save()
                 except Exception:
                     pass
-                # attach last 5 candles for chart image
+                # attach last 5 candles for chart image (result candle always last)
                 try:
                     hist = self.store.history(p["pair"]) or []
-                    rows = [c.to_row() for c in hist[-5:]]
+                    rows = [c.row() for c in hist[-5:]]
                     mem = list(self.store._mem.get(p["pair"]) or [])
                     if len(mem) >= len(rows):
-                        rows = [c.to_row() for c in mem[-5:]]
+                        rows = [c.row() for c in mem[-5:]]
                     if not rows or int(float(rows[-1].get("ts", 0))) != int(p["trade_end"]):
-                        rows = (rows + [candle.to_row()])[-5:]
+                        rows = (rows + [candle.row()])[-5:]
                     p["chart_candles"] = rows[-5:]
                 except Exception:
-                    p["chart_candles"] = [candle.to_row()]
+                    p["chart_candles"] = [candle.row()]
+                self.last_chart_candles = len(p.get("chart_candles") or [])
             finally:
                 pending_ref = p
                 self.pending = None
