@@ -394,6 +394,12 @@ class PrecisionSignalEngine:
             self.signals += 1
             self.wins += int(won)
             self.time_memory.record_live(p)
+            # attach last 5 candles for chart image
+            try:
+                hist = self.store.history(p["pair"])
+                p["chart_candles"] = [c.to_row() for c in hist[-5:]]
+            except Exception:
+                p["chart_candles"] = []
             self.pending = None
             self._emit("result", p)
 

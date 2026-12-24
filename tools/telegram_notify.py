@@ -28,7 +28,7 @@ _lock = threading.Lock()
 _cfg: dict | None = None
 _seen: set[int] = set()
 _last_send = 0.0
-_q: "queue.Queue[tuple[str, dict | None]]" = queue.Queue(maxsize=500)
+_q: "queue.Queue[tuple[str, str, dict | None]]" = queue.Queue(maxsize=500)
 _worker_started = False
 
 
@@ -156,6 +156,37 @@ def send(text: str, silent: bool = False) -> bool:
         return ok
 
 
+def send_photo_png(png_bytes: bytes, caption: str = "") -> bool:
+    global _last_send
+    with _lock:
+        cfg = load_cfg()
+        if not cfg.get("enabled", True) or not cfg.get("bot_token"):
+            return False
+        chat_id = str(cfg.get("chat_id", "")).strip()
+        if not chat_id:
+            chat_id = discover_chat()
+            if not chat_id:
+                return False
+        token = str(cfg.get("bot_token", "")).strip()
+        for attempt in range(3):
+            try:
+                r = requests.post(
+                    f"{API}/bot{token}/sendPhoto",
+                    data={"chat_id": chat_id, "caption": caption, "parse_mode": "HTML"},
+                    files={"photo": ("result.png", png_bytes, "image/png")},
+                    timeout=20,
+                )
+                d = r.json()
+                if d.get("ok"):
+                    _last_send = time.time()
+                    return True
+                _log(f"sendPhoto not ok: {d.get('description','')[:120]}")
+            except Exception as e:
+                _log(f"sendPhoto error: {type(e).__name__}: {str(e)[:120]}")
+            time.sleep(0.6 * (attempt + 1))
+        return False
+
+
 def _symbol(pair: str) -> str:
     """Internal EURUSD_otc -> Quotex chart label EURUSD-OTCq."""
     p = str(pair or "").strip()
@@ -216,9 +247,30 @@ def format_result(ev: dict, stats: dict | None = None) -> str:
 
 def _worker() -> None:
     while True:
-        text, _ = _q.get()
+        item = _q.get()
         try:
-            send(text or "")
+            kind, text, ev = item
+            if kind == "photo":
+                png = None
+                try:
+                    from tools.chart_image import render_result_chart
+                    from core.candles import Candle
+                    rows = (ev or {}).get("chart_candles") or []
+                    candles = [Candle(r["pair"], int(float(r["ts"])), float(r["open"]), float(r["high"]), float(r["low"]), float(r["close"]), int(float(r.get("expiry",60)))) for r in rows]
+                    if candles:
+                        cfg = load_cfg()
+                        tz = float(cfg.get("tz_offset_hours", 1))
+                        png = render_result_chart((ev or {}).get("pair",""), candles, (ev or {}).get("result",""), tz_offset_hours=tz)
+                except Exception as e:
+                    _log(f"chart render error: {type(e).__name__}: {str(e)[:120]}")
+                if png:
+                    ok = send_photo_png(png, caption=text or "")
+                    if not ok:
+                        send(text or "")
+                else:
+                    send(text or "")
+            else:
+                send(text or "")
         except Exception as e:
             _log(f"worker error: {type(e).__name__}: {str(e)[:100]}")
         finally:
@@ -252,16 +304,16 @@ def on_engine_event(ev: dict, stats: dict | None = None) -> None:
             _seen.clear()
     text = format_signal(ev, stats) if kind == "signal" else format_result(ev, stats)
     start_worker()
+    item = ("photo" if kind == "result" else "text", text, ev)
     try:
-        _q.put_nowait((text, stats))
+        _q.put_nowait(item)
     except queue.Full:
         _log("notify queue full; dropped oldest")
         try:
-            _q.get_nowait()
-            _q.task_done()
+            _q.get_nowait(); _q.task_done()
         except queue.Empty:
             pass
-        _q.put_nowait((text, stats))
+        _q.put_nowait(item)
 
 
 if __name__ == "__main__":
