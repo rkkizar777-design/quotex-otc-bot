@@ -416,55 +416,58 @@ class PrecisionSignalEngine:
                 pass
         p = self.pending
         if p and p["pair"] == candle.pair and candle.ts == p["trade_end"]:
-            direct_up = p["direction"] == "UP"
-            won = (candle.close > candle.open) if direct_up else (candle.close < candle.open)
-            result = "WIN" if won else "LOSS"
-            p["open"] = candle.open
-            p["close"] = candle.close
-            p["result"] = result
-            tmp = self.results_path + ".tmp"
-            with open(tmp, "w", newline="", encoding="utf-8") as f:
-                w = csv.DictWriter(f, fieldnames=SIGNAL_FIELDS)
-                w.writeheader()
-                w.writerows(self.rows)
-            os.replace(tmp, self.results_path)
-            self.signals += 1
-            self.wins += int(won)
-            self.time_memory.record_live(p)
-            # learn from loss: store cause context
             try:
-                loss_key = f"{p['pair']}|{p['direction']}|{p.get('strategy','')}|{slot_of(int(p['trade_start']))[1]}"
-                losses = self.time_memory.data.setdefault('loss_lessons', {})
-                rec = losses.setdefault(loss_key, {'losses':0,'wins':0,'last':0})
-                if result == 'LOSS':
-                    rec['losses'] += 1
-                    rec['last'] = int(p['trade_end'])
-                else:
-                    rec['wins'] += 1
-                # keep bounded
-                if len(losses) > 3000:
-                    # drop oldest low-value
-                    for k in list(losses.keys())[:500]:
-                        if losses[k].get('losses',0) <= losses[k].get('wins',0):
-                            losses.pop(k, None)
-                self.time_memory.save()
-            except Exception:
-                pass
-            # attach last 5 candles for chart image
-            try:
-                hist = self.store.history(p["pair"]) or []
-                rows = [c.to_row() for c in hist[-5:]]
-                mem = list(self.store._mem.get(p["pair"]) or [])
-                if len(mem) >= len(rows):
-                    rows = [c.to_row() for c in mem[-5:]]
-                # ensure result candle is included
-                if not rows or int(float(rows[-1].get("ts", 0))) != int(p["trade_end"]):
-                    rows = (rows + [candle.to_row()])[-5:]
-                p["chart_candles"] = rows[-5:]
-            except Exception:
-                p["chart_candles"] = [candle.to_row()]
-            self.pending = None
-            self._emit("result", p)
+                direct_up = p["direction"] == "UP"
+                won = (candle.close > candle.open) if direct_up else (candle.close < candle.open)
+                result = "WIN" if won else "LOSS"
+                p["open"] = candle.open
+                p["close"] = candle.close
+                p["result"] = result
+                tmp = self.results_path + ".tmp"
+                with open(tmp, "w", newline="", encoding="utf-8") as f:
+                    w = csv.DictWriter(f, fieldnames=SIGNAL_FIELDS)
+                    w.writeheader()
+                    w.writerows(self.rows)
+                os.replace(tmp, self.results_path)
+                self.signals += 1
+                self.wins += int(won)
+                try:
+                    self.time_memory.record_live(p)
+                except Exception:
+                    pass
+                # learn from loss: store cause context
+                try:
+                    loss_key = f"{p['pair']}|{p['direction']}|{p.get('strategy','')}|{slot_of(int(p['trade_start']))[1]}"
+                    losses = self.time_memory.data.setdefault('loss_lessons', {})
+                    rec = losses.setdefault(loss_key, {'losses':0,'wins':0,'last':0})
+                    if result == 'LOSS':
+                        rec['losses'] += 1
+                        rec['last'] = int(p['trade_end'])
+                    else:
+                        rec['wins'] += 1
+                    if len(losses) > 3000:
+                        for k in list(losses.keys())[:500]:
+                            if losses[k].get('losses',0) <= losses[k].get('wins',0):
+                                losses.pop(k, None)
+                    self.time_memory.save()
+                except Exception:
+                    pass
+                # attach last 5 candles for chart image
+                try:
+                    hist = self.store.history(p["pair"]) or []
+                    rows = [c.to_row() for c in hist[-5:]]
+                    mem = list(self.store._mem.get(p["pair"]) or [])
+                    if len(mem) >= len(rows):
+                        rows = [c.to_row() for c in mem[-5:]]
+                    if not rows or int(float(rows[-1].get("ts", 0))) != int(p["trade_end"]):
+                        rows = (rows + [candle.to_row()])[-5:]
+                    p["chart_candles"] = rows[-5:]
+                except Exception:
+                    p["chart_candles"] = [candle.to_row()]
+            finally:
+                pending_ref = p
+                self.pending = None
+                self._emit("result", pending_ref)
 
     def scheduler(self, stop: threading.Event, feed=None) -> None:
         """Wakes precisely at each T-30 decision boundary, forever."""
