@@ -21,7 +21,7 @@ class PairSchedule:
         if os.path.exists(path):
             try:
                 with open(path, encoding="utf-8") as f:
-                self.cfg = json.load(f)
+                    self.cfg = json.load(f)
             except Exception:
                 self.cfg = {}
         self.tz = timezone(timedelta(hours=1))  # UTC+1
