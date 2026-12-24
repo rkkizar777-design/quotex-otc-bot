@@ -25,6 +25,17 @@
     .list{margin:0;padding-left:18px;line-height:1.8;color:#dbe7ff}
     .signal-box{font-size:15px;line-height:1.8}
     .kpi{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+    .brain-wrap{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+    .brain-orb{width:90px;height:90px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#93c5fd,#1d4ed8 45%,#0b1020 70%);position:relative;box-shadow:0 0 0 0 rgba(96,165,250,.7);animation:pulse 1.8s infinite;flex:0 0 auto}
+    .brain-core{position:absolute;inset:22px;border-radius:50%;background:rgba(255,255,255,.18);backdrop-filter:blur(2px)}
+    .brain-orb.thinking{animation:pulse .8s infinite;background:radial-gradient(circle at 30% 30%,#fde68a,#f59e0b 45%,#0b1020 70%)}
+    .brain-orb.signal{animation:pulse .5s infinite;background:radial-gradient(circle at 30% 30%,#86efac,#22c55e 45%,#0b1020 70%)}
+    @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(96,165,250,.7)}70%{box-shadow:0 0 0 18px rgba(96,165,250,0)}100%{box-shadow:0 0 0 0 rgba(96,165,250,0)}}
+    .brain-log{flex:1;min-width:260px;line-height:1.8;color:#dbe7ff}
+    .brain-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:14px}
+    .step{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px}
+    .step .slabel{font-size:11px;color:var(--muted);text-transform:uppercase}
+    .step .sval{margin-top:6px;font-size:13px;line-height:1.6}
   </style>
 </head>
 <body>
@@ -52,6 +63,15 @@
       <div class="signal-box" id="pendingBox">No active signal right now.</div>
       <div class="small" id="countdown" style="margin-top:10px"></div>
     </div>
+  </div>
+
+  <div class="section card">
+    <h2 style="margin-top:0">Live bot brain (what it is doing now)</h2>
+    <div class="brain-wrap">
+      <div class="brain-orb" id="brainOrb"><div class="brain-core"></div></div>
+      <div class="brain-log" id="brainLog">Loading live brain...</div>
+    </div>
+    <div class="brain-steps" id="brainSteps"></div>
   </div>
 
   <div class="section two">
@@ -278,6 +298,28 @@ async function load(){
       const st = strategies[p] || {};
       return `<tr><td>${pairName(p)}</td><td class="small">${humanStrategy(st.spec)}</td><td>${pct(st.oos_win_rate||0)}</td><td class="small">Used for this pair only. Bot can replace it if a better one is found.</td></tr>`;
     }).join('') : '<tr><td colspan="4" class="muted">No strategy data.</td></tr>';
+
+    // live brain
+    const orb = document.getElementById('brainOrb');
+    orb.className = 'brain-orb ' + (pending ? 'signal' : (fresh < 120 ? 'thinking' : ''));
+    const phase = pending ? 'Watching active signal and waiting for real candle result.' : 'Scanning pairs and looking for a good setup.';
+    const lastLearn = (s.learning && s.learning.updates) || 0;
+    const patTotal = (s.patterns && (s.patterns.total || s.patterns.saved)) || 0;
+    document.getElementById('brainLog').innerHTML = `
+      <div><b>Right now:</b> ${phase}</div>
+      <div><b>What I see:</b> ${s.ticks||0} live price updates, ${s.candles_stored||0} saved candles, ${spairs.length} pairs.</div>
+      <div><b>What I learned:</b> ${lastLearn} learning updates, ${patTotal} candle patterns remembered.</div>
+      <div><b>My rule:</b> no random signal. I only choose when strategy + time memory + pattern memory agree.</div>
+    `;
+    const steps = [
+      ['1. See market', `Reading live 1-minute candles from XCharts for ${spairs.length} pairs.`],
+      ['2. Check candles', `Using only closed candles. Saved candles: ${s.candles_stored||0}.`],
+      ['3. Find pattern', `Remembered patterns: ${patTotal}. I compare last 4-5 candles with old patterns.`],
+      ['4. Check time/day', `Learned time slots: ${(s.memory&&s.memory.coverage&&s.memory.coverage.pair_time_slots)||0}. I avoid bad times when possible.`],
+      ['5. Decide', pending ? `Signal is active on ${pairName(pending.pair)} (${dirText(pending.direction)}).` : `Waiting. Next possible decision: ${fmtTime(nextDecision)}.`],
+      ['6. Learn from result', lastDone ? `Last result: ${lastDone.result} on ${pairName(lastDone.pair)}. I save this lesson.` : 'No finished result yet.']
+    ];
+    document.getElementById('brainSteps').innerHTML = steps.map(([a,b])=>`<div class="step"><div class="slabel">${a}</div><div class="sval">${b}</div></div>`).join('');
 
   }catch(e){
     document.getElementById('status').innerHTML = '<span class="bad">ERROR</span>';
