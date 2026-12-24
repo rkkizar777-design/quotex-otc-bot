@@ -84,6 +84,7 @@ class PrecisionSignalEngine:
         self.weights = AdaptiveWeights(root)
         if self.weights.updates == 0:
             train_from_history(self.store, self.strategies, self.weights)
+        self._backfill_loss_memory_from_rows()
 
     def set_ticks(self, n: int) -> None:
         self.ticks = n
@@ -285,19 +286,31 @@ class PrecisionSignalEngine:
         # 2) Pair + time block: 2+ consecutive losses in the same 4h window
         if ph.get("blocked_until", 0) > now_ts:
             return "pair_time_cooldown"
+        ph_l = int(ph.get("losses", 0)); ph_w = int(ph.get("wins", 0))
+        if ph_l >= 3 and ph_l >= (ph_w + 2):
+            last = int(ph.get("last_loss", 0))
+            if now_ts - last < 24 * 3600:
+                return "pair_time_dominated"
         # 3) Pair + direction + time block: never repeat a losing direction in that window
         if pdh.get("blocked_until", 0) > now_ts:
             return "direction_time_cooldown"
-        if int(pdh.get("losses", 0)) >= 2 and int(pdh.get("losses", 0)) > int(pdh.get("wins", 0)):
-            if now_ts - int(pdh.get("last_loss", 0)) < 6 * 3600:
+        pdh_l = int(pdh.get("losses", 0)); pdh_w = int(pdh.get("wins", 0))
+        if pdh_l >= 2 and pdh_l > pdh_w:
+            last = int(pdh.get("last_loss", 0))
+            recent = now_ts - last < 6 * 3600
+            dominated = pdh_l >= (pdh_w + 2) and pdh_l >= 3 and (now_ts - last < 24 * 3600)
+            if recent or dominated:
                 return "repeated_direction_time_loss"
         # 4) Exact strategy + direction + time setup loss lessons
         lesson = (self.time_memory.data.get("loss_lessons", {}) or {}).get(f"{pair}|{direction}|{spec}|{hb}")
         if isinstance(lesson, dict):
             lw = int(lesson.get("losses", 0)); ww = int(lesson.get("wins", 0))
             last = int(lesson.get("last", 0))
-            if lw >= 2 and lw > ww and now_ts - last < 6 * 3600:
-                return "repeated_losing_setup"
+            if lw >= 2 and lw > ww:
+                recent = now_ts - last < 6 * 3600
+                dominated = lw >= (ww + 2) and lw >= 3 and (now_ts - last < 7 * 24 * 3600)
+                if recent or dominated:
+                    return "repeated_losing_setup"
             if lw >= 1 and lw > ww and rank < 0.20 and now_ts - last < 2 * 3600:
                 return "weak_setup_after_loss"
         # 5) Live pair performance below breakeven with enough samples
@@ -306,6 +319,70 @@ class PrecisionSignalEngine:
         if live_n >= 12 and (int(live.get("wins", 0)) / live_n) < be:
             return "pair_live_negative"
         return None
+
+    def _backfill_loss_memory_from_rows(self) -> None:
+        """One-time backfill so past losses immediately block bad timing/setups."""
+        tlm = self.time_memory.data.setdefault("live_timing_memory", {})
+        has_timing = any(isinstance(v, dict) and (int(v.get('wins', 0)) + int(v.get('losses', 0))) > 0
+                         for v in tlm.values())
+        if has_timing:
+            return
+        lessons = self.time_memory.data.setdefault("loss_lessons", {})
+        rows = [r for r in self.rows if r.get("result") in ("WIN", "LOSS")]
+        rows.sort(key=lambda r: int(float(r.get("trade_end") or r.get("trade_start") or 0)))
+        for r in rows:
+            pair = str(r.get("pair") or "")
+            direction = str(r.get("direction") or "")
+            spec = str(r.get("strategy") or "")
+            result = str(r.get("result") or "")
+            try:
+                ts = int(float(r.get("trade_start") or 0))
+                end_ts = int(float(r.get("trade_end") or (ts + 60)))
+            except Exception:
+                continue
+            if not pair or direction not in ("UP", "DOWN") or not spec:
+                continue
+            hb = slot_of(ts)[1]
+            won = result == "WIN"
+            cause = "historical_loss" if not won else "historical_win"
+            for key in (f"{pair}|{direction}|{spec}|{hb}", f"{pair}|{direction}|{hb}",
+                        f"{pair}|{hb}", f"global|{hb}", "global"):
+                rec = self._tlm_entry(tlm, key)
+                if won:
+                    rec["wins"] = int(rec.get("wins", 0)) + 1
+                    rec["streak"] = 0
+                    rec["blocked_until"] = 0
+                    rec["last_win"] = end_ts
+                else:
+                    rec["losses"] = int(rec.get("losses", 0)) + 1
+                    rec["streak"] = int(rec.get("streak", 0)) + 1
+                    rec["last_loss"] = end_ts
+                    if key.startswith(f"{pair}|{direction}|"):
+                        rec["blocked_until"] = max(int(rec.get("blocked_until", 0)),
+                                                   end_ts + (2 * 3600 if rec["streak"] == 1 else 6 * 3600))
+                    elif key == f"{pair}|{hb}" and rec["streak"] >= 2:
+                        rec["blocked_until"] = max(int(rec.get("blocked_until", 0)),
+                                                   end_ts + (2 * 3600 if rec["streak"] == 2 else 4 * 3600))
+                    elif key == "global" and rec["streak"] >= 3:
+                        rec["blocked_until"] = max(int(rec.get("blocked_until", 0)),
+                                                   end_ts + (20 * 60 if rec["streak"] < 5 else 60 * 60))
+            for key in (f"{pair}|{direction}|{spec}|{hb}", f"{pair}|{direction}|{hb}", f"{pair}|{hb}"):
+                rec = lessons.setdefault(key, {"losses": 0, "wins": 0, "last": 0, "causes": {}, "last_cause": ""})
+                if won:
+                    rec["wins"] = int(rec.get("wins", 0)) + 1
+                else:
+                    rec["losses"] = int(rec.get("losses", 0)) + 1
+                    rec["last"] = max(int(rec.get("last", 0)), end_ts)
+                    rec["last_cause"] = cause
+                    cs = rec.setdefault("causes", {})
+                    cs[cause] = int(cs.get(cause, 0)) + 1
+        g = tlm.get("global")
+        if isinstance(g, dict):
+            g["blocked_until"] = 0
+            g["streak"] = 0
+        if rows:
+            self.time_memory.save()
+            print(f"[boot] backfilled loss/timing memory from {len(rows)} historical results", flush=True)
 
     def _record_timing_result(self, pair: str, direction: str, spec: str,
                               hb: int, result: str, cause: str, end_ts: int) -> None:
