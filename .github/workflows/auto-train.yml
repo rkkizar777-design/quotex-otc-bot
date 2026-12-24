@@ -16,7 +16,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: Install tiny deps
-        run: pip install --quiet requests websockets
+        run: pip install --quiet requests websockets Pillow
       - name: Verify causal logic
         run: python tools/test_core.py
       - name: Import max history & optimize every currency pair
