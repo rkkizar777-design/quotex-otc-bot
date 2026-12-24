@@ -404,6 +404,7 @@ class PrecisionSignalEngine:
             # no-trade on messy/unclear candles (doji/chop/chaos)
             if body_ratio < 0.15:
                 continue
+            avg_rng = rng
             if len(hist) >= 20:
                 recent = hist[-20:]
                 avg_rng = sum((c.high-c.low) for c in recent) / len(recent)
@@ -421,35 +422,58 @@ class PrecisionSignalEngine:
             # balanced edge gate: quality + quantity
             if strat.oos_signals < 20 or strat.oos_win_rate < (be + 0.03) or strat.oos_expectancy <= 0:
                 continue
+            direction = "UP" if d > 0 else "DOWN"
             rank = strat.score + 0.15 * self.time_memory.pair_edge(pair)
-            # fingerprint memory: repeating 4-5 candle pattern edge
-            pdir, pconf, pn = self.patterns.score(pair, hist, n=5)
-            if pn >= 8:
-                if pdir == d:
-                    rank += min(0.12, pconf)   # pattern agrees
-                elif pdir == -d and pconf >= 0.12:
-                    continue                    # strong opposite pattern = danger
+
             # 5m context (not blind to 1m noise)
             t5 = self._trend_5m(hist)
-            # proof score: multiple conditions must agree
-            proof = 0
-            if strat.oos_win_rate >= (be + 0.04): proof += 1
-            if strat.oos_signals >= 25: proof += 1
-            if strat.score > 0.08: proof += 1
-            if pdir == d and pn >= 8: proof += 1
-            if self.time_memory.pair_edge(pair) > 0: proof += 1
-            if t5 == d: proof += 1
-            # if 5m trend is opposite, need stronger proof
+            pdir, pconf, pn = self.patterns.score(pair, hist, n=5)
+
+            # Multi-reason score (7 reasons). More agreement = higher confidence.
+            reasons = 0
+            if strat.oos_win_rate >= (be + 0.04): reasons += 1
+            if strat.oos_signals >= 25: reasons += 1
+            if strat.score > 0.08: reasons += 1
+            if pdir == d and pn >= 8: reasons += 1
+            if self.time_memory.pair_edge(pair) > 0: reasons += 1
+            if t5 == d: reasons += 1
+            # ML/adaptive model confidence (learned from real outcomes)
+            ml = 0.5
+            try:
+                x = features_at(hist, len(hist) - 1, d, strat.oos_expectancy)
+                ml = float(self.weights.predict(x, pair))
+            except Exception:
+                ml = 0.5
+            if ml >= 0.56: reasons += 1
+            if ml <= 0.44: reasons -= 1
+
+            # pattern against = danger
+            if pn >= 8:
+                if pdir == d:
+                    rank += min(0.12, pconf)
+                elif pdir == -d and pconf >= 0.12:
+                    rank -= 0.12
+                    reasons -= 1
+            # 5m disagreement
             if t5 == -d:
-                proof -= 1
+                reasons -= 1
+                rank -= 0.04
+            elif t5 == d:
+                rank += 0.03
+
+            # candle quality / regime bonus
+            if 0.25 <= body_ratio <= 0.85:
+                rank += 0.02; reasons += 1
+            if avg_rng > 0 and 0.6 <= (rng / avg_rng) <= 1.8:
+                rank += 0.01
+
             # learn from past losses: timing/setup memory ADJUSTS ranking (no hard block/cooldown)
-            direction = "UP" if d > 0 else "DOWN"
             loss_key = f"{pair}|{direction}|{strat.spec}|{hb}"
             lesson = (self.time_memory.data.get("loss_lessons", {}) or {}).get(loss_key)
             if isinstance(lesson, dict):
                 lw = int(lesson.get("losses", 0)); ww = int(lesson.get("wins", 0))
                 if lw > ww:
-                    rank -= min(0.20, 0.04 * (lw - ww))  # learned penalty, but keep searching better setups
+                    rank -= min(0.20, 0.04 * (lw - ww))
                 elif ww > lw:
                     rank += min(0.08, 0.02 * (ww - lw))
             tlm = self.time_memory.data.get("live_timing_memory", {}) or {}
@@ -459,24 +483,32 @@ class PrecisionSignalEngine:
                 rank -= min(0.15, 0.03 * (pdh_l - pdh_w))
             elif pdh_w > pdh_l:
                 rank += min(0.05, 0.01 * (pdh_w - pdh_l))
+            ph = tlm.get(f"{pair}|{hb}") or {}
+            ph_l = int(ph.get("losses", 0)); ph_w = int(ph.get("wins", 0))
+            if ph_l > ph_w + 1:
+                rank -= min(0.10, 0.02 * (ph_l - ph_w))
+
             # reversal setups need extra proof
             spec = (strat.spec or "").lower()
             is_reversal = any(k in spec for k in ("_rev", "engulf", "hammer", "streak", "bb_10_1.5_rev", "bb_10_2.0_rev", "bb_20_1.5_rev", "bb_20_2.0_rev"))
-            ctx_map[pair] = {"t5": t5, "pdir": pdir, "pn": pn,
-                             "reversal": is_reversal, "proof": proof, "fallback": False,
-                             "loss_key": loss_key}
-            if is_reversal and proof < 3:
+            ctx_map[pair] = {"t5": t5, "pdir": pdir, "pn": pn, "ml": round(ml, 4),
+                             "reasons": reasons, "reversal": is_reversal, "proof": reasons,
+                             "fallback": False, "loss_key": loss_key}
+            if is_reversal and reasons < 4:
                 continue
-            if (not is_reversal) and proof < 2:
+            if (not is_reversal) and reasons < 3:
                 continue
-            if (not is_reversal) and proof < 2:
+            # adaptive model veto: if model strongly disagrees, skip
+            if ml <= 0.42 and reasons < 5:
                 continue
-            # No hard cooldown/block: keep trading, but losses already reduced rank above.
-            if rank <= -0.05:
+            # final adaptive score
+            final = rank + (ml - 0.5) * 0.25 + reasons * 0.01
+            if final <= 0.0:
                 continue
-            candidates.append((rank, pair, "UP" if d > 0 else "DOWN", strat, d))
+            candidates.append((final, pair, direction, strat, d))
+
         if not candidates:
-            # Adaptive fallback: still uses proven strategies, but never stops the engine.
+            # Adaptive fallback: still non-stop, but chooses best learned direction.
             fallback = []
             for pair, default in self.strategies.items():
                 if not self.schedule.is_open(pair, decision_ts):
@@ -492,37 +524,37 @@ class PrecisionSignalEngine:
                 loss_key = f"{pair}|{direction}|{strat.spec}|{hb}"
                 pdir, pconf, pn = self.patterns.score(pair, hist, n=5)
                 t5 = self._trend_5m(hist)
-                rank = strat.score + 0.10 * self.time_memory.pair_edge(pair)
-                if pn >= 8 and pdir == d:
-                    rank += min(0.08, pconf)
-                if pn >= 8 and pdir == -d:
-                    rank -= 0.08
-                if t5 == d:
-                    rank += 0.03
-                if t5 == -d:
-                    rank -= 0.03
-                # apply learned loss penalty (adaptive, not a stop)
+                ml = 0.5
+                try:
+                    ml = float(self.weights.predict(features_at(hist, len(hist) - 1, d, strat.oos_expectancy), pair))
+                except Exception:
+                    pass
+                rank = strat.score + 0.10 * self.time_memory.pair_edge(pair) + (ml - 0.5) * 0.20
+                reasons = 0
+                if t5 == d: rank += 0.03; reasons += 1
+                if t5 == -d: rank -= 0.04; reasons -= 1
+                if pn >= 8 and pdir == d: rank += min(0.08, pconf); reasons += 1
+                if pn >= 8 and pdir == -d: rank -= 0.08; reasons -= 1
+                if ml >= 0.55: reasons += 1
+                if ml <= 0.45: reasons -= 1
                 lesson = (self.time_memory.data.get("loss_lessons", {}) or {}).get(loss_key)
                 if isinstance(lesson, dict):
                     lw = int(lesson.get("losses", 0)); ww = int(lesson.get("wins", 0))
-                    if lw > ww:
-                        rank -= min(0.20, 0.04 * (lw - ww))
-                    elif ww > lw:
-                        rank += min(0.06, 0.02 * (ww - lw))
+                    if lw > ww: rank -= min(0.20, 0.04 * (lw - ww))
+                    elif ww > lw: rank += min(0.06, 0.02 * (ww - lw))
                 tlm = self.time_memory.data.get("live_timing_memory", {}) or {}
                 pdh = tlm.get(f"{pair}|{direction}|{hb}") or {}
                 pdh_l = int(pdh.get("losses", 0)); pdh_w = int(pdh.get("wins", 0))
-                if pdh_l > pdh_w:
-                    rank -= min(0.12, 0.03 * (pdh_l - pdh_w))
-                # prefer proven strategies but allow best available if needed
+                if pdh_l > pdh_w: rank -= min(0.12, 0.03 * (pdh_l - pdh_w))
                 if strat.oos_signals >= 15 and strat.oos_win_rate >= (be + 0.01) and strat.oos_expectancy > 0:
-                    rank += 0.05
-                ctx_map[pair] = {"t5": t5, "pdir": pdir, "pn": pn,
-                                 "reversal": False, "proof": 1, "fallback": True,
-                                 "loss_key": loss_key}
-                fallback.append((rank, pair, direction, strat, d))
+                    rank += 0.05; reasons += 1
+                final = rank + reasons * 0.01
+                ctx_map[pair] = {"t5": t5, "pdir": pdir, "pn": pn, "ml": round(ml, 4),
+                                 "reasons": reasons, "reversal": False, "proof": reasons,
+                                 "fallback": True, "loss_key": loss_key}
+                fallback.append((final, pair, direction, strat, d))
             if not fallback:
-                # absolute last resort: pick least-bad open pair by momentum, still learning-adjusted
+                # absolute last resort: keep engine non-stop
                 for pair, default in self.strategies.items():
                     if not self.schedule.is_open(pair, decision_ts):
                         continue
@@ -540,10 +572,9 @@ class PrecisionSignalEngine:
                         lw = int(lesson.get("losses", 0)); ww = int(lesson.get("wins", 0))
                         if lw > ww:
                             rank -= min(0.20, 0.04 * (lw - ww))
-                    ctx_map.setdefault(pair, {"t5": 0, "pdir": 0, "pn": 0,
-                                              "reversal": False, "proof": 0,
-                                              "fallback": True,
-                                              "loss_key": loss_key})
+                    ctx_map.setdefault(pair, {"t5": 0, "pdir": 0, "pn": 0, "ml": 0.5,
+                                              "reasons": 0, "reversal": False, "proof": 0,
+                                              "fallback": True, "loss_key": loss_key})
                     fallback.append((rank, pair, direction, strat, d))
             if not fallback:
                 return None
@@ -654,6 +685,23 @@ class PrecisionSignalEngine:
                     cause = "+".join(causes) if causes else "normal_market_noise"
                     self._record_timing_result(p["pair"], p["direction"], p.get("strategy", ""),
                                                hb, result, cause, int(p["trade_end"]))
+                    # learn which reasons were good/bad (adaptive weighting memory)
+                    rs = self.time_memory.data.setdefault('reason_stats', {})
+                    ctxr = ctx or {}
+                    d_int = 1 if p.get('direction') == 'UP' else -1
+                    checks = {
+                        'trend5m_agree': ctxr.get('t5') == d_int,
+                        'pattern_agree': ctxr.get('pdir') == d_int and int(ctxr.get('pn',0)) >= 8,
+                        'ml_good': float(ctxr.get('ml',0.5)) >= 0.56,
+                        'ml_bad': float(ctxr.get('ml',0.5)) <= 0.44,
+                        'reversal_setup': bool(ctxr.get('reversal')),
+                        'fallback_used': bool(ctxr.get('fallback')),
+                    }
+                    for k, v in checks.items():
+                        if not v:
+                            continue
+                        rec = rs.setdefault(k, {'wins':0,'losses':0})
+                        rec['wins' if result=='WIN' else 'losses'] += 1
                     self.time_memory.save()
                 except Exception:
                     pass
