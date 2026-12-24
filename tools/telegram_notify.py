@@ -252,6 +252,7 @@ def _worker() -> None:
             kind, text, ev = item
             if kind == "photo":
                 png = None
+                err = ""
                 try:
                     from tools.chart_image import render_result_chart
                     from core.candles import Candle
@@ -261,14 +262,17 @@ def _worker() -> None:
                         cfg = load_cfg()
                         tz = float(cfg.get("tz_offset_hours", 1))
                         png = render_result_chart((ev or {}).get("pair",""), candles, (ev or {}).get("result",""), tz_offset_hours=tz)
+                    else:
+                        err = "no candles"
                 except Exception as e:
+                    err = f"{type(e).__name__}"
                     _log(f"chart render error: {type(e).__name__}: {str(e)[:120]}")
                 if png:
                     ok = send_photo_png(png, caption=text or "")
                     if not ok:
-                        send(text or "")
+                        send((text or "") + "\n(chart send failed)")
                 else:
-                    send(text or "")
+                    send((text or "") + f"\n(chart unavailable: {err})")
             else:
                 send(text or "")
         except Exception as e:
