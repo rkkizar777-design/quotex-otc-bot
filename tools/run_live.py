@@ -153,6 +153,7 @@ def main():
         last_ticks = -1
         stalled_since = 0
         boot = time.time()
+        early_rebuild_done = False
         while not stop.is_set():
             stop.wait(15)
             try:
@@ -174,12 +175,17 @@ def main():
                 if time.time() - boot > 300 and (time.time() - engine.last_update) > 420:
                     print("[supervisor] engine frozen; exiting for restart", flush=True)
                     os._exit(1)
-                if engine._needs_rebuild:
+                if engine._needs_rebuild or (not early_rebuild_done and time.time() - boot >= 90):
+                    early_rebuild_done = True
                     engine._needs_rebuild = False
                     try:
+                        t0 = time.time()
                         engine.time_memory.rebuild(engine.store, engine.strategies, optimize=True)
                         engine.last_update = int(time.time())
-                        print("[learn] rebuilt time/day proof memory and slot strategies", flush=True)
+                        engine._write_status()
+                        slots = engine.time_memory.data["coverage"].get("pair_time_slots", 0)
+                        print(f"[learn] rebuilt time/day proof memory and slot strategies "
+                              f"({slots} slots, {time.time()-t0:.1f}s)", flush=True)
                     except Exception as e:
                         print(f"[learn] rebuild skipped: {e}", flush=True)
                 engine.store.compact_old()
@@ -209,17 +215,36 @@ def main():
                 hist = engine.store.history(pair)
                 if len(hist) < 260:
                     continue
-                best, top = optimize_pair(hist, payout=engine.payout)
+                top = optimize_pair(hist, payout=engine.payout)
+                if not top:
+                    continue
+                best = top[0]
                 old = engine.strategies.get(pair)
                 if old is None or best.score >= old.score - 0.01:
                     engine.strategies[pair] = best
-                # persist full strategy set
-                out = {"market": "quotex-otc", "interval": "1m", "payout": engine.payout,
-                       "expiry_seconds": 60, "signal_offset_seconds": -30,
-                       "max_signals_per_4min": 1, "pairs": {}}
+                # persist full strategy set plus top alternatives for per-time-slot adaptation
+                cfg_path = os.path.join(ROOT, "config", "strategies.json")
+                try:
+                    with open(cfg_path, encoding="utf-8") as f:
+                        out = json.load(f)
+                except (OSError, ValueError):
+                    out = {}
+                out.setdefault("market", "quotex-otc")
+                out.setdefault("interval", "1m")
+                out["payout"] = engine.payout
+                out.setdefault("expiry_seconds", 60)
+                out.setdefault("signal_offset_seconds", -30)
+                out.setdefault("max_signals_per_4min", 1)
+                pairs_out = dict(out.get("pairs") or {})
                 for p2, st in engine.strategies.items():
-                    out["pairs"][p2] = {"best": st.to_dict()}
-                save_strategies(os.path.join(ROOT, "config", "strategies.json"), out)
+                    d = dict(pairs_out.get(p2) or {})
+                    d["best"] = st.to_dict()
+                    if p2 == pair:
+                        d["top"] = [s.to_dict() for s in top[:8]]
+                        d["bars"] = len(hist)
+                    pairs_out[p2] = d
+                out["pairs"] = pairs_out
+                save_strategies(cfg_path, out)
                 # rebuild time memory periodically (learns time/day/month patterns)
                 if i % max(1, len(pairs)) == 0:
                     engine.time_memory.rebuild(engine.store, engine.strategies, optimize=True)

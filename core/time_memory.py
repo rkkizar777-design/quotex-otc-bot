@@ -165,9 +165,14 @@ class TimeMemory:
                     d["oos_expectancy"] = round(best_stats[0], 4)
                     d["oos_signals"] = best_stats[2]
                     d["score"] = round(best_score, 4)
+                    month_counts: Dict[int, int] = {}
+                    for b in slot_bars:
+                        mo_i = slot_of(b.ts)[2]
+                        month_counts[mo_i] = month_counts.get(mo_i, 0) + 1
+                    dom_mo = max(month_counts, key=month_counts.get)
                     slot_strats.setdefault(pair, {})[f"{wd}:{hb}"] = d
                     pair_slot_proofs.append({"pair": pair, "slot": f"{wd}:{hb}",
-                                             "label": slot_label(wd, hb, 1),
+                                             "label": slot_label(wd, hb, dom_mo),
                                              "strategy": best.spec,
                                              "signals": best_stats[2],
                                              "win_rate": round(best_stats[1], 4),

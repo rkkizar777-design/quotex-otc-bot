@@ -337,6 +337,13 @@ async function load(){
     if(worstDay) memHtml += `<div><b>Worst day:</b> <span class="bad">${worstDay.label}</span> (${pct(worstDay.win_rate)})</div>`;
     const coverage = mem.coverage || {};
     memHtml += `<div style="margin-top:8px" class="small">Time memory coverage: ${coverage.pair_time_slots||0} learned slots out of ${coverage.pair_time_slots_total||0} (${coverage.coverage_pct||0}%). More data = smarter choices.</div>`;
+    const slotProofs = (mem.pair_slot_proofs||[]).slice(0,5);
+    if(slotProofs.length){
+      memHtml += `<div style="margin-top:8px"><b>Best learned pair/time setups:</b></div>`;
+      for(const sp of slotProofs){
+        memHtml += `<div class="small">${pairName(sp.pair)} · ${sp.label || sp.slot}: ${humanStrategy(sp.strategy)} (${pct(sp.win_rate)}, ${sp.signals} signals, ${sp.bars||0} candles)</div>`;
+      }
+    }
     if(!memHtml) memHtml = 'No memory yet. The bot needs more closed candles/signals to learn times and days.';
     document.getElementById('memoryBox').innerHTML = memHtml;
 

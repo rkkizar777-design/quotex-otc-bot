@@ -35,7 +35,7 @@ from .schedule import PairSchedule
 SIGNAL_FIELDS = ("decision_ts", "trade_start", "trade_end", "pair", "direction",
                  "strategy", "score", "oos_win_rate", "open", "close", "result")
 MIN_SIGNAL_GAP = 240  # 4 minutes; only when a good signal is detected
-REBUILD_EVERY = 1800  # 30 minutes
+REBUILD_EVERY = 600  # 10 minutes
 
 
 class PrecisionSignalEngine:

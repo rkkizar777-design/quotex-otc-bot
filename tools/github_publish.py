@@ -70,7 +70,7 @@ class GitHubStatusPublisher:
         self.branch = str(self.cfg.get("branch", "main")).strip()
         self.path = str(self.cfg.get("status_path", "status_public.json")).strip()
         self.interval = int(self.cfg.get("interval_seconds", 240))
-        self.candle_interval = int(self.cfg.get("candle_interval_seconds", 900))
+        self.candle_interval = int(self.cfg.get("candle_interval_seconds", 600))
         self.bundle_interval = int(self.cfg.get("bundle_interval_seconds", 1800))
         self.last = 0
         self.last_candles = 0
@@ -234,7 +234,7 @@ class GitHubStatusPublisher:
         except Exception:
             return False
 
-    def publish_candles(self, per_pair: int = 240) -> bool:
+    def publish_candles(self, per_pair: int = 600) -> bool:
         """Publish a compact gzipped snapshot of recent closed candles per pair."""
         if not self.enabled:
             return False
@@ -255,7 +255,7 @@ class GitHubStatusPublisher:
             return False
         raw = json.dumps(snap, separators=(",", ":")).encode("utf-8")
         content = base64.b64encode(gzip.compress(raw, compresslevel=6)).decode("ascii")
-        return self._put_file("state/candles.json.gz", content,
+        return self._put_file("state/candles.json.gz", content.encode("ascii"),
                               "bot candle snapshot")
 
     def load_candles(self) -> bool:
@@ -278,7 +278,7 @@ class GitHubStatusPublisher:
             for pair, rows in snap.items():
                 if not pair or not isinstance(rows, list):
                     continue
-                for row in rows[-300:]:
+                for row in rows[-600:]:
                     try:
                         ts, o, h, l, c = int(row[0]), float(row[1]), float(row[2]), float(row[3]), float(row[4])
                         if min(o, h, l, c) <= 0 or h < max(o, c) or l > min(o, c) or l > h:
