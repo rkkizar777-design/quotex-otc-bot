@@ -12,7 +12,7 @@ FIAT = frozenset({
     "HKD", "CNH", "CNY", "INR", "BRL", "ILS", "CZK", "HUF",
     "RON", "BGN", "HRK", "ISK", "PHP", "THB", "IDR", "MYR",
     "KRW", "TWD", "AED", "SAR", "EGP", "NGN", "KES", "ARS", "CLP", "COP", "PEN",
-    "DZD", "BDT",
+    "DZD", "BDT", "PKR",
 })
 
 
