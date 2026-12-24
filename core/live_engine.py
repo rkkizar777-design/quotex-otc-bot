@@ -187,25 +187,36 @@ class PrecisionSignalEngine:
 
     @staticmethod
     def _trend_5m(hist: List[Candle]) -> int:
-        """Simple 5m context from 1m candles: +1 up, -1 down, 0 unclear."""
-        if len(hist) < 30:
+        """5m context from 1m candles: +1 up, -1 down, 0 unclear."""
+        if len(hist) < 35:
             return 0
-        closes = [c.close for c in hist[-30:]]
-        # build 5m closes
+        # build 5m candles from last 35 1m candles
         fives = []
         chunk = []
-        for c in hist[-30:]:
+        for c in hist[-35:]:
             chunk.append(c)
             if len(chunk) == 5:
-                fives.append(chunk[-1].close)
+                o = chunk[0].open; h = max(x.high for x in chunk); l = min(x.low for x in chunk); cl = chunk[-1].close
+                fives.append((o,h,l,cl))
                 chunk = []
-        if len(fives) < 4:
+        if len(fives) < 5:
             return 0
-        ema_fast = fives[-1]
-        ema_slow = sum(fives[-6:]) / min(6, len(fives))
-        if ema_fast > ema_slow * 1.00005:
+        closes = [x[3] for x in fives]
+        # EMA-like fast/slow
+        fast = closes[-1]
+        slow = sum(closes[-5:]) / 5
+        # momentum of last 3 5m candles
+        mom = sum(1 if c[3] > c[0] else (-1 if c[3] < c[0] else 0) for c in fives[-3:])
+        up = fast > slow * 1.00003
+        down = fast < slow * 0.99997
+        if up and mom >= 1:
             return 1
-        if ema_fast < ema_slow * 0.99995:
+        if down and mom <= -1:
+            return -1
+        # fallback to slope
+        if closes[-1] > closes[-4]:
+            return 1
+        if closes[-1] < closes[-4]:
             return -1
         return 0
 
