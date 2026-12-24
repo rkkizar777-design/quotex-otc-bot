@@ -160,16 +160,18 @@ class PrecisionSignalEngine:
                             "ticks": state["ticks"], "candles_stored": state["candles_stored"],
                             "learning_updates": state["learning"]["updates"],
                             "last_signal": state["pending"] or (state["recent"][0] if state["recent"] else {})})
-        if self.publisher:
-            try:
-                self.publisher.publish(state)
-            except Exception:
-                pass
+        # publishing is done outside lock by caller when needed
 
     def _emit(self, kind: str, data: dict) -> None:
         self.last_update = int(time.time())
         with self._lock:
             self._write_status()
+        # publish outside lock (network)
+        if self.publisher:
+            try:
+                self.publisher.publish(self._status_dict())
+            except Exception:
+                pass
         if self.on_event:
             try:
                 self.on_event({"type": kind, **data})
