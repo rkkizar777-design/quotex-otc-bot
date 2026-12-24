@@ -14,6 +14,7 @@
     "NZDCAD_otc",
     "NZDCHF_otc",
     "NZDJPY_otc",
-    "NZDUSD_otc"
+    "NZDUSD_otc",
+    "BRLUSD_otc"
   ]
 }
