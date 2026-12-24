@@ -55,6 +55,21 @@ def load_cfg() -> dict:
             _cfg = json.load(f)
     except (OSError, ValueError):
         _cfg = {}
+    # env overrides (for cloud hosts where config files are not persistent)
+    env_token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    env_chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    env_tz = os.environ.get("TELEGRAM_TZ_OFFSET_HOURS", "").strip()
+    if env_token:
+        _cfg["bot_token"] = env_token
+    if env_chat:
+        _cfg["chat_id"] = env_chat
+    if env_tz:
+        try:
+            _cfg["tz_offset_hours"] = float(env_tz)
+        except ValueError:
+            pass
+    if env_token:
+        _cfg.setdefault("enabled", True)
     return _cfg
 
 
