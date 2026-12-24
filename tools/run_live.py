@@ -198,7 +198,7 @@ def main():
         from core.learner import train_from_history
         i = 0
         while not stop.is_set():
-            stop.wait(60)  # check every minute
+            stop.wait(30)  # continuous learning loop
             if stop.is_set():
                 return
             try:
@@ -206,7 +206,7 @@ def main():
                 if not pairs:
                     continue
                 # fast replay training on all stored history (time/day-connected patterns)
-                if i % 5 == 0:
+                if i % 3 == 0:
                     train_from_history(engine.store, engine.strategies, engine.weights)
                     engine.weights.save(snapshot=True)
                 # evolve one pair per cycle

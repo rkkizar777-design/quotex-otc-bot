@@ -440,24 +440,18 @@ class RegressionTests(unittest.TestCase):
         e.rows = []
         e.time_memory = type('TM', (), {'data': {}})()
         now = 1_700_000_000
-        # one loss: blocks same pair+direction+time for cooldown window
+        # losses are learned (counts/causes) but do NOT hard-block trading
         e._record_timing_result('EURUSD_otc', 'DOWN', 's1', 5, 'LOSS', 'normal_market_noise', now)
-        self.assertTrue(e._timing_block('EURUSD_otc', 'DOWN', 's1', 5, now + 60, 0.2))
-        # opposite direction not blocked by that exact direction cooldown
-        self.assertIsNone(e._timing_block('EURUSD_otc', 'UP', 's1', 5, now + 60, 0.2))
-        # second loss makes repeated losing setup block persist by lesson memory
         e._record_timing_result('EURUSD_otc', 'DOWN', 's1', 5, 'LOSS', 'against_5m_trend', now + 300)
-        self.assertIn(e._timing_block('EURUSD_otc', 'DOWN', 's1', 5, now + 3600, 0.2), ('pair_time_cooldown', 'direction_time_cooldown'))
         lessons = e.time_memory.data['loss_lessons']
-        self.assertGreaterEqual(lessons['EURUSD_otc|DOWN|s1|5']['losses'], 2)
-        # global consecutive losses pause everything
-        e2 = object.__new__(PrecisionSignalEngine)
-        e2.payout = 85.0
-        e2.rows = []
-        e2.time_memory = type('TM', (), {'data': {}})()
-        for i in range(3):
-            e2._record_timing_result('A_otc', 'UP', 's', 1, 'LOSS', 'normal_market_noise', now + i)
-        self.assertEqual(e2._timing_block('B_otc', 'DOWN', 's2', 2, now + 10, 0.5), 'global_loss_streak')
+        rec = lessons['EURUSD_otc|DOWN|s1|5']
+        self.assertGreaterEqual(rec['losses'], 2)
+        self.assertEqual(rec['last_cause'], 'against_5m_trend')
+        tlm = e.time_memory.data['live_timing_memory']
+        self.assertGreaterEqual(tlm['EURUSD_otc|DOWN|s1|5']['losses'], 2)
+        # adaptive mode: no cooldown/block
+        self.assertEqual(tlm['EURUSD_otc|DOWN|s1|5'].get('blocked_until', 0), 0)
+        self.assertIsNone(e._timing_block('EURUSD_otc', 'DOWN', 's1', 5, now + 3600, 0.2))
 
 
 if __name__ == "__main__":
