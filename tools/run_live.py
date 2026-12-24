@@ -161,6 +161,7 @@ def main():
     def evolution_loop():
         """Continuous background learning: replay history and evolve strategies."""
         from core.strategy import optimize_pair, save_strategies
+        from core.learner import train_from_history
         i = 0
         while not stop.is_set():
             stop.wait(60)  # check every minute
@@ -170,6 +171,10 @@ def main():
                 pairs = sorted(engine.strategies.keys())
                 if not pairs:
                     continue
+                # fast replay training on all stored history (time/day-connected patterns)
+                if i % 5 == 0:
+                    train_from_history(engine.store, engine.strategies, engine.weights)
+                    engine.weights.save(snapshot=True)
                 # evolve one pair per cycle
                 pair = pairs[i % len(pairs)]
                 i += 1
@@ -178,7 +183,6 @@ def main():
                     continue
                 best, top = optimize_pair(hist, payout=engine.payout)
                 old = engine.strategies.get(pair)
-                # accept if better or same but fresher
                 if old is None or best.score >= old.score - 0.01:
                     engine.strategies[pair] = best
                 # persist full strategy set
@@ -188,7 +192,7 @@ def main():
                 for p2, st in engine.strategies.items():
                     out["pairs"][p2] = {"best": st.to_dict()}
                 save_strategies(os.path.join(ROOT, "config", "strategies.json"), out)
-                # rebuild time memory periodically
+                # rebuild time memory periodically (learns time/day/month patterns)
                 if i % max(1, len(pairs)) == 0:
                     engine.time_memory.rebuild(engine.store, engine.strategies, optimize=True)
                 engine._write_status()
