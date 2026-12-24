@@ -200,6 +200,23 @@ class PrecisionSignalEngine:
                     rank += min(0.12, pconf)   # pattern agrees
                 elif pdir == -d and pconf >= 0.12:
                     continue                    # strong opposite pattern = danger
+            # reversal setups need extra proof (not just "price is high/low")
+            spec = (strat.spec or "").lower()
+            is_reversal = any(k in spec for k in ("_rev", "engulf", "hammer", "streak", "bb_10_1.5_rev", "bb_10_2.0_rev", "bb_20_1.5_rev", "bb_20_2.0_rev"))
+            if is_reversal:
+                proof = 0
+                if strat.oos_win_rate >= (be + 0.06) and strat.oos_signals >= 30:
+                    proof += 1
+                if pdir == d and pn >= 8 and pconf >= 0.08:
+                    proof += 1
+                live = (self.time_memory.data.get("pair_stats", {}) or {}).get(pair, {})
+                live_n = int(live.get("wins", 0)) + int(live.get("losses", 0))
+                if live_n >= 5 and (live.get("wins", 0) / max(1, live_n)) >= be:
+                    proof += 1
+                if self.time_memory.pair_edge(pair) > 0:
+                    proof += 1
+                if proof < 2:
+                    continue
             # avoid pairs that are currently performing badly live (after enough samples)
             live = (self.time_memory.data.get("pair_stats", {}) or {}).get(pair, {})
             live_n = int(live.get("wins", 0)) + int(live.get("losses", 0))
