@@ -1,199 +1,291 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>OTC Currency Bot — Live</title>
-<style>
-:root{--bg:#0b0f14;--card:#131b24;--line:#233040;--txt:#e8f0f8;--muted:#8ca0b5;--up:#22c55e;--down:#f43f5e;--warn:#f59e0b;--blue:#38bdf8}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.45 system-ui,Segoe UI,Roboto,sans-serif}
-.wrap{max-width:1180px;margin:0 auto;padding:16px}
-h1{font-size:20px;margin:0}h2{font-size:14px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:22px 0 10px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.between{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.dot{width:9px;height:9px;border-radius:50%;display:inline-block;background:var(--muted)}
-.live .dot{background:var(--up);box-shadow:0 0 10px var(--up)}
-.muted{color:var(--muted)}.mono{font-family:ui-monospace,Consolas,monospace}
-.pill{padding:3px 9px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid var(--line);background:#1b2735}
-.WIN{color:var(--up)}.LOSS{color:var(--down)}.PENDING{color:var(--warn)}
-.UP{color:var(--up)}.DOWN{color:var(--down)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-.stat .k{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
-.stat .v{font-size:22px;font-weight:700;margin-top:2px}
-.big{font-size:26px;font-weight:800}
-table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{text-align:left;padding:8px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
-th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
-.scroll{overflow-x:auto}
-.countdown{font-size:13px;color:var(--blue)}
-.footer{margin-top:24px;color:var(--muted);font-size:12px}
-</style>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OTC Bot Dashboard</title>
+  <style>
+    :root{--bg:#0b1020;--card:#121a2f;--card2:#18213a;--text:#eef3ff;--muted:#9fb0d0;--good:#4ade80;--bad:#fb7185;--warn:#fbbf24;--line:#243252;--accent:#60a5fa}
+    *{box-sizing:border-box} body{margin:0;font-family:Inter,Segoe UI,Arial,sans-serif;background:linear-gradient(180deg,#0b1020,#0e1630);color:var(--text)}
+    .wrap{max-width:1280px;margin:0 auto;padding:20px}
+    h1{margin:0 0 6px;font-size:28px} .sub{color:var(--muted);margin-bottom:18px;line-height:1.5}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:14px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+    .big{font-size:28px;font-weight:700;margin-top:6px}
+    .label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+    .good{color:var(--good)} .bad{color:var(--bad)} .warn{color:var(--warn)} .muted{color:var(--muted)}
+    .section{margin-top:16px} .section h2{font-size:18px;margin:0 0 10px}
+    .two{display:grid;grid-template-columns:1.2fr .8fr;gap:14px}
+    @media (max-width:900px){.two{grid-template-columns:1fr}}
+    table{width:100%;border-collapse:collapse;font-size:13px} th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+    th{color:var(--muted);font-weight:600}
+    .pill{display:inline-block;padding:4px 10px;border-radius:999px;background:#1b2745;color:#dbe7ff;font-size:12px;margin-right:6px}
+    .explain{line-height:1.7;color:#dbe7ff;font-size:14px}
+    .small{font-size:12px;color:var(--muted);line-height:1.6}
+    .list{margin:0;padding-left:18px;line-height:1.8;color:#dbe7ff}
+    .signal-box{font-size:15px;line-height:1.8}
+    .kpi{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="card between" id="hdr">
-    <div>
-      <h1><span class="dot"></span> OTC Currency-Pair Bot <span class="pill" id="statusPill">CONNECTING</span></h1>
-      <div class="muted" id="meta">loading live state…</div>
+  <h1>OTC Bot Live Dashboard</h1>
+  <div class="sub">This page explains what the bot is doing in simple words. The bot only sends signals (it does <b>not</b> place trades). It checks live 1-minute candles, waits for a good setup, then gives a signal 30 seconds before the next candle starts.</div>
+
+  <div class="grid">
+    <div class="card"><div class="label">Bot status</div><div class="big" id="status">Loading...</div><div class="small" id="statusNote"></div></div>
+    <div class="card"><div class="label">Live price updates</div><div class="big" id="ticks">0</div><div class="small">How many live price changes the bot received.</div></div>
+    <div class="card"><div class="label">Candles saved</div><div class="big" id="candles">0</div><div class="small">Closed 1-minute candles the bot has in memory/history.</div></div>
+    <div class="card"><div class="label">Total signals</div><div class="big" id="totalSignals">0</div><div class="small" id="wl"></div></div>
+    <div class="card"><div class="label">Win rate</div><div class="big" id="winrate">0%</div><div class="small" id="breakeven"></div></div>
+    <div class="card"><div class="label">Learning updates</div><div class="big" id="learnUpdates">0</div><div class="small">How many times the bot learned from closed candles.</div></div>
+  </div>
+
+  <div class="two">
+    <div class="card">
+      <h2 style="margin-top:0">What is happening right now</h2>
+      <div class="explain" id="nowText">Loading...</div>
+      <div class="kpi" id="kpis"></div>
     </div>
-    <div style="text-align:right">
-      <div class="countdown mono" id="nextDec">next decision: --:--</div>
-      <div class="muted" id="clock">--:--:-- UTC</div>
+    <div class="card">
+      <h2 style="margin-top:0">Next / current signal</h2>
+      <div class="signal-box" id="pendingBox">No active signal right now.</div>
+      <div class="small" id="countdown" style="margin-top:10px"></div>
     </div>
   </div>
 
-  <h2>Live signal &amp; result</h2>
-  <div class="card" id="liveCard">Waiting for first decision…</div>
-
-  <h2>Performance (real closed 1m candles)</h2>
-  <div class="grid" id="stats"></div>
-
-  <h2>Recent signals &amp; real WIN / LOSS</h2>
-  <div class="card scroll"><table id="recent">
-    <thead><tr><th>UTC</th><th>Pair</th><th>Signal</th><th>Trade window (UTC)</th><th>Strategy (this pair's own algo)</th><th>Open</th><th>Close</th><th>Result</th></tr></thead>
-    <tbody><tr><td colspan="8" class="muted">No resolved signals yet</td></tr></tbody>
-  </table></div>
-
-  <h2>Per-pair algorithms (best of all 1m combinations)</h2>
-  <div class="card scroll"><table id="algos">
-    <thead><tr><th>Pair</th><th>Selected strategy</th><th>Train WR</th><th>OOS WR</th><th>OOS signals</th><th>Score</th></tr></thead>
-    <tbody><tr><td colspan="6" class="muted">Loading strategies…</td></tr></tbody>
-  </table></div>
-
-  <h2>Adaptive learning &amp; long-term memory</h2>
-  <div class="grid" id="learning"></div>
-
-  <h2>Best &amp; worst times / days / months (with proof)</h2>
-  <div class="card scroll"><table id="memory">
-    <thead><tr><th>Window</th><th>Slot</th><th>Signals</th><th>Wins</th><th>Losses</th><th>Win rate</th><th>Expectancy</th></tr></thead>
-    <tbody><tr><td colspan="7" class="muted">Collecting historical proof…</td></tr></tbody>
-  </table></div>
-
-  <h2>Infrastructure (free, quota-safe)</h2>
-  <div class="grid" id="infra"></div>
-
-  <div class="footer">
-    Signals are emitted 30 seconds before a new 1m candle, resolved from its real open/close.
-    Currency pairs only. Signals only — no order placement. Historical win rates are estimates, not guarantees.
+  <div class="section two">
+    <div class="card">
+      <h2 style="margin-top:0">Last finished signal (easy view)</h2>
+      <div class="signal-box" id="lastSignal">No finished signal yet.</div>
+    </div>
+    <div class="card">
+      <h2 style="margin-top:0">How the bot thinks (simple)</h2>
+      <ul class="list" id="howItThinks">
+        <li>It watches 1-minute candles for selected pairs.</li>
+        <li>It only uses candles that are already closed (no cheating / no future data).</li>
+        <li>It looks for a good setup (strategy + time/day memory + candle pattern memory).</li>
+        <li>If setup is weak, it waits. No random signals.</li>
+        <li>When a signal is sent, it waits for the real candle result (WIN/LOSS).</li>
+      </ul>
+    </div>
   </div>
+
+  <div class="section card">
+    <h2 style="margin-top:0">Best and worst pairs (live results)</h2>
+    <div class="small" style="margin-bottom:8px">This shows which pairs are doing good or bad from real bot signals.</div>
+    <table>
+      <thead><tr><th>Pair</th><th>Wins</th><th>Losses</th><th>Total</th><th>Win rate</th><th>Simple note</th></tr></thead>
+      <tbody id="pairsTable"><tr><td colspan="6" class="muted">Waiting for data...</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="section two">
+    <div class="card">
+      <h2 style="margin-top:0">What it learned (good/bad times)</h2>
+      <div class="small" style="margin-bottom:8px">The bot remembers times/days/months where results were better or worse.</div>
+      <div id="memoryBox" class="explain">Waiting for memory...</div>
+    </div>
+    <div class="card">
+      <h2 style="margin-top:0">Patterns and mistakes (simple)</h2>
+      <div id="patternsBox" class="explain">Waiting for pattern data...</div>
+    </div>
+  </div>
+
+  <div class="section card">
+    <h2 style="margin-top:0">Recent signals/results (last 20)</h2>
+    <table>
+      <thead><tr><th>Time (UTC)</th><th>Pair</th><th>Direction</th><th>Result</th><th>Why it was chosen (simple)</th></tr></thead>
+      <tbody id="recentTable"><tr><td colspan="5" class="muted">No results yet.</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="section card">
+    <h2 style="margin-top:0">Pairs and strategies (what bot uses)</h2>
+    <div class="small" style="margin-bottom:8px">Each pair has its own chosen strategy. The bot can change this when it learns better.</div>
+    <table>
+      <thead><tr><th>Pair</th><th>Strategy used</th><th>Old test win rate</th><th>Simple meaning</th></tr></thead>
+      <tbody id="strategyTable"><tr><td colspan="4" class="muted">Loading...</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="small" style="margin-top:14px">Last update: <span id="lastUpdate">-</span> • This dashboard refreshes automatically every 2 seconds.</div>
 </div>
 <script>
-const fmt = t => t ? new Date(t*1000).toISOString().slice(11,19) : '--:--:--';
-const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function nextDecision(now, gap){
-  const t = Math.ceil((now+30)/60)*60;
-  return {d:t-30, t};
+function fmtTime(ts){ if(!ts) return '-'; const d=new Date(Number(ts)*1000); return d.toISOString().replace('T',' ').replace('.000Z',' UTC'); }
+function pct(x){ return (Number(x||0)*100).toFixed(1)+'%'; }
+function pairName(p){ return (p||'').replace('_otc','-OTCq'); }
+function humanStrategy(spec){
+  if(!spec) return 'No strategy';
+  return spec
+    .replaceAll('_',' ')
+    .replaceAll('ema','EMA (trend)')
+    .replaceAll('sma','SMA (trend)')
+    .replaceAll('rsi','RSI (strength)')
+    .replaceAll('macd','MACD (momentum)')
+    .replaceAll('bb','Bollinger (price band)')
+    .replaceAll('stoch','Stochastic (momentum)')
+    .replaceAll('atrbrk','ATR breakout (strong move)')
+    .replaceAll('mom','Momentum')
+    .replaceAll('engulf','Engulfing candle')
+    .replaceAll('hammer','Hammer candle')
+    .replaceAll('inside','Inside candle')
+    .replaceAll('streak','Candle streak')
+    .replaceAll('range','Range position')
+    .replaceAll('slope','Slope (direction)');
 }
-function draw(s){
-  const now = Math.floor(Date.now()/1000);
-  const fresh = s && s.running && (now - s.last_update < 20);
-  document.getElementById('hdr').className = 'card between ' + (fresh?'live':'');
-  document.getElementById('statusPill').textContent = fresh ? 'LIVE' : (s?'STALE':'OFFLINE');
-  document.getElementById('clock').textContent = fmt(now)+' UTC';
-  if(!s) return;
-  document.getElementById('meta').textContent =
-    `${s.feed} · ${s.pairs.length} currency pairs · ${s.ticks} live ticks · ${s.closed_candles} closed candles processed · ${s.candles_stored} archived`;
-  const nd = nextDecision(now, s.max_signal_gap_seconds);
-  document.getElementById('nextDec').textContent =
-    `next decision ${fmt(nd.d)} UTC (in ${Math.max(0,nd.d-now)}s) · target candle ${fmt(nd.t)}–${fmt(nd.t+60)}`;
+function dirText(d){ return d==='UP' ? 'CALL / UP' : d==='DOWN' ? 'PUT / DOWN' : d; }
+function simpleResult(r){ if(r==='WIN') return '<span class="good">WIN</span>'; if(r==='LOSS') return '<span class="bad">LOSS</span>'; return '<span class="warn">WAITING</span>'; }
 
-  let html;
-  if(s.pending){
-    const p = s.pending;
-    const toStart = p.trade_start - now, toEnd = p.trade_end - now;
-    html = `<div class="between"><div>
-      <div class="muted">ACTIVE / PENDING SIGNAL</div>
-      <div class="big"><span class="${esc(p.direction)}">${esc(p.direction)}</span> · ${esc(p.pair)}</div>
-      <div class="mono muted">decision ${fmt(p.decision_ts)} · trade ${fmt(p.trade_start)} → ${fmt(p.trade_end)} UTC</div>
-      <div class="muted">${esc(p.strategy)} · backtest OOS ${(p.oos_win_rate*100).toFixed(1)}%</div>
-    </div><div style="text-align:right">
-      <div class="countdown mono">${toStart>0?('starts in '+toStart+'s'):(toEnd>0?('trade live · ends in '+toEnd+'s'):'resolving…')}</div>
-      <span class="pill PENDING">PENDING</span>
-    </div></div>`;
-  } else {
-    const last = s.recent && s.recent[0];
-    html = last
-      ? `<div class="muted">NO PENDING SIGNAL · last result</div>
-         <div class="big"><span class="${esc(last.result)}">${esc(last.result)}</span> · <span class="${esc(last.direction)}">${esc(last.direction)}</span> ${esc(last.pair)}</div>
-         <div class="mono muted">${fmt(last.trade_start)}–${fmt(last.trade_end)} UTC · ${esc(last.strategy)}</div>`
-      : 'Waiting for the first 30s-before-candle decision…';
-  }
-  document.getElementById('liveCard').innerHTML = html;
+async function load(){
+  try{
+    const r = await fetch('/api/state?t='+Date.now(), {cache:'no-store'});
+    const s = await r.json();
+    const now = Number(s.now||Math.floor(Date.now()/1000));
+    const last = Number(s.last_update||0);
+    const fresh = now-last;
+    const running = !!s.running && fresh < 120;
+    document.getElementById('status').innerHTML = running ? '<span class="good">RUNNING</span>' : '<span class="bad">NOT FRESH</span>';
+    document.getElementById('statusNote').textContent = running ? 'The bot is active and updating.' : 'The bot is not updating right now.';
+    document.getElementById('ticks').textContent = s.ticks ?? 0;
+    document.getElementById('candles').textContent = s.candles_stored ?? 0;
+    document.getElementById('totalSignals').textContent = s.signals_total ?? 0;
+    document.getElementById('wl').textContent = `Wins: ${s.wins ?? 0} | Losses: ${s.losses ?? 0}`;
+    document.getElementById('winrate').textContent = pct(s.win_rate||0);
+    document.getElementById('breakeven').textContent = `Needs about ${pct(s.breakeven||0)} to break even (because payout is ${s.payout||85}%).`;
+    document.getElementById('learnUpdates').textContent = (s.learning && s.learning.updates) ?? 0;
+    document.getElementById('lastUpdate').textContent = fmtTime(last);
 
-  const stats = [
-    ['Signals resolved', s.signals_total], ['Wins', s.wins], ['Losses', s.losses],
-    ['Win rate', (s.win_rate*100).toFixed(1)+'%'],
-    ['Expectancy / stake', (s.expectancy_per_stake>=0?'+':'')+(s.expectancy_per_stake*100).toFixed(1)+'%'],
-    ['Breakeven (85% payout)', (s.breakeven*100).toFixed(2)+'%'],
-    ['Tick updates', s.ticks], ['Pairs (own algo each)', s.pairs.length],
-  ];
-  document.getElementById('stats').innerHTML = stats.map(([k,v])=>
-    `<div class="card stat"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join('');
+    const pending = s.pending;
+    const recent = s.recent || [];
+    const lastDone = recent.find(x=>x.result==='WIN'||x.result==='LOSS');
+    const nextDecision = (Math.ceil((now+30)/60)*60)-30;
+    const nextTrade = nextDecision+30;
+    let nowText = '';
+    nowText += running ? 'The bot is running right now. ' : 'The bot is not fresh right now. ';
+    nowText += `It watches ${ (s.pairs||[]).length } pairs. `;
+    nowText += `It can send a signal only when it finds a good setup, and only 1 signal every ${Math.round((s.max_signal_gap_seconds||180)/60)} minutes. `;
+    nowText += `A signal is sent 30 seconds before the candle starts, then the result is checked after the 1-minute candle closes.`;
+    document.getElementById('nowText').textContent = nowText;
 
-  const rows = (s.recent||[]).slice(0,40).map(r=>`<tr>
-    <td class="mono">${fmt(r.trade_start)}</td><td class="mono">${esc(r.pair)}</td>
-    <td class="${esc(r.direction)}">${esc(r.direction)}</td>
-    <td class="mono">${fmt(r.trade_start)}–${fmt(r.trade_end)}</td>
-    <td class="muted">${esc(r.strategy)}</td>
-    <td class="mono">${esc(r.open)}</td><td class="mono">${esc(r.close)}</td>
-    <td class="${esc(r.result)}">${esc(r.result)}</td></tr>`).join('');
-  document.getElementById('recent').tBodies[0].innerHTML = rows || '<tr><td colspan="8" class="muted">No resolved signals yet</td></tr>';
+    const kpis = [];
+    kpis.push(`<span class="pill">Pairs: ${(s.pairs||[]).length}</span>`);
+    kpis.push(`<span class="pill">Next decision: ${fmtTime(nextDecision)}</span>`);
+    kpis.push(`<span class="pill">Next trade start: ${fmtTime(nextTrade)}</span>`);
+    kpis.push(`<span class="pill">Feed: ${s.feed||'xcharts'}</span>`);
+    document.getElementById('kpis').innerHTML = kpis.join('');
 
-  const algos = s.pairs.map(p=>{
-    const a = s.strategies[p]; if(!a) return '';
-    return `<tr><td class="mono">${esc(p)}</td><td>${esc(a.spec)}</td>
-      <td>${(a.win_rate*100).toFixed(1)}%</td><td>${(a.oos_win_rate*100).toFixed(1)}%</td>
-      <td>${a.oos_signals}</td><td>${a.score>=0?'+':''}${a.score.toFixed(3)}</td></tr>`;
-  }).join('');
-  document.getElementById('algos').tBodies[0].innerHTML = algos;
-
-  const L = s.learning || {}, M = s.memory || {};
-  const learning = [
-    ['Adaptive weight updates', L.updates ?? 0, 'Changes on EVERY resolved 1m candle; saved to disk'],
-    ['Pairs learned', L.pairs_covered ?? 0, 'Weights adapt across all currency pairs'],
-    ['Calibration slope', L.calibration_slope ?? 0, 'Keeps confidence honest as regime changes'],
-    ['Last weight change', L.last_weight_delta ?? 0, 'Proof weights are actively changing'],
-    ['Time slots learned', (M.coverage?.pair_time_slots ?? 0)+' / '+(M.coverage?.pair_time_slots_total ?? 0),
-      (M.coverage?.coverage_pct ?? 0)+'% coverage · grows as history accumulates'],
-    ['Live results recorded', M.live_results_count ?? 0, 'Permanent proof ledger in logs/live_signals.csv'],
-  ];
-  document.getElementById('learning').innerHTML = learning.map(([k,v,d])=>
-    `<div class="card stat"><div class="k">${esc(k)}</div><div class="v" style="font-size:19px">${esc(v)}</div><div class="muted" style="font-size:11px">${esc(d)}</div></div>`).join('');
-
-  let mrows = '';
-  for(const [key, title] of [['hour_block','4h UTC block'],['weekday','Weekday'],['month','Month']]){
-    const bs = (M.best?.[key]||[])[0], ws = (M.worst?.[key]||[])[0];
-    for(const [tag, r] of [['BEST', bs],['WORST', ws]]){
-      if(!r) { mrows += `<tr><td>${title}</td><td colspan="6" class="muted">Not enough proof yet</td></tr>`; continue; }
-      mrows += `<tr><td>${tag} · ${title}</td><td>${esc(r.label)}</td><td>${r.signals}</td>
-        <td class="WIN">${r.wins}</td><td class="LOSS">${r.losses}</td>
-        <td>${(r.win_rate*100).toFixed(1)}%</td><td class="${r.expectancy>=0?'WIN':'LOSS'}">${(r.expectancy*100).toFixed(1)}%</td></tr>`;
+    if(pending){
+      document.getElementById('pendingBox').innerHTML = `
+        <div><b>Active signal (waiting for result):</b></div>
+        <div>Pair: <b>${pairName(pending.pair)}</b></div>
+        <div>Direction: <b>${dirText(pending.direction)}</b></div>
+        <div>Trade time: <b>${fmtTime(pending.trade_start)} → ${fmtTime(pending.trade_end)}</b></div>
+        <div>Why chosen: <span class="muted">${humanStrategy(pending.strategy)}</span></div>
+      `;
+      document.getElementById('countdown').textContent = `This signal is still running. Result will appear after the candle closes.`;
+    } else {
+      document.getElementById('pendingBox').innerHTML = `
+        <div><b>No active signal right now.</b></div>
+        <div>The bot is waiting for a good setup.</div>
+        <div class="small">It will not force a signal. It only sends when rules + time memory + pattern memory agree.</div>
+      `;
+      document.getElementById('countdown').textContent = `Next possible decision time: ${fmtTime(nextDecision)} (for candle starting ${fmtTime(nextTrade)}).`;
     }
-  }
-  for(const [tag, arr] of [['LIVE BEST', M.live_best||[]],['LIVE WORST', M.live_worst||[]]]){
-    const r = arr[0];
-    if(r) mrows += `<tr><td>${tag}</td><td>${esc(r.label)}</td><td>${r.signals}</td>
-      <td class="WIN">${r.wins}</td><td class="LOSS">${r.losses}</td>
-      <td>${(r.win_rate*100).toFixed(1)}%</td><td class="${r.expectancy>=0?'WIN':'LOSS'}">${(r.expectancy*100).toFixed(1)}%</td></tr>`;
-  }
-  document.getElementById('memory').tBodies[0].innerHTML = mrows;
 
-  const infra = [
-    ['Local engine', fresh?'RUNNING':'NOT RUNNING', fresh?'Supervisor restarts any crash automatically':'Start python tools/run_live.py'],
-    ['Live feed', 'XCharts REST tick stream', `${s.ticks} price updates · ${s.candles_stored} candles archived (gzip compacted)`],
-    ['GitHub / backend', 'Free Actions + private repo', 'History import, strategy search and code backup run free'],
-    ['Supabase', esc(s.supabase_status), `${s.supabase_rows_written||0} tiny rows / ${s.supabase_bytes_written||0} bytes total (<0.1 MB/month of 500 MB free)`],
-    ['Free limits', 'SAFE', 'Heavy work stays local / GitHub; Supabase does the absolute minimum'],
-  ];
-  document.getElementById('infra').innerHTML = infra.map(([k,v,d])=>
-    `<div class="card stat"><div class="k">${esc(k)}</div><div class="v" style="font-size:16px">${v}</div><div class="muted" style="font-size:11px">${esc(d)}</div></div>`).join('');
+    if(lastDone){
+      document.getElementById('lastSignal').innerHTML = `
+        <div>Pair: <b>${pairName(lastDone.pair)}</b></div>
+        <div>Direction: <b>${dirText(lastDone.direction)}</b></div>
+        <div>Result: <b>${simpleResult(lastDone.result)}</b></div>
+        <div>Trade time: ${fmtTime(lastDone.trade_start)} → ${fmtTime(lastDone.trade_end)}</div>
+        <div>Open: ${lastDone.open} | Close: ${lastDone.close}</div>
+        <div>Why chosen: <span class="muted">${humanStrategy(lastDone.strategy)}</span></div>
+      `;
+    } else {
+      document.getElementById('lastSignal').innerHTML = 'No finished signal yet.';
+    }
+
+    // pair stats from recent + overall state not fully exposed; derive from recent history if available in memory? fallback to recent counts
+    const pairStats = {};
+    for(const row of (s.recent||[])){
+      if(row.result!=='WIN' && row.result!=='LOSS') continue;
+      const p=row.pair||'';
+      pairStats[p]=pairStats[p]||{wins:0,losses:0};
+      if(row.result==='WIN') pairStats[p].wins++; else pairStats[p].losses++;
+    }
+    // include memory pair_stats if present
+    const memPairs = (((s.memory||{}).pair_stats)||{});
+    for(const [p,v] of Object.entries(memPairs)){
+      pairStats[p] = {wins:Number(v.wins||0), losses:Number(v.losses||0)};
+    }
+    const pairRows = Object.entries(pairStats).map(([p,v])=>{
+      const total=v.wins+v.losses; const wr=total? (v.wins/total):0;
+      let note='Not enough data yet';
+      if(total>=10 && wr>=0.55) note='Good pair right now';
+      else if(total>=10 && wr<0.5) note='Bad pair right now (bot should avoid)';
+      else if(total>0) note='Still learning this pair';
+      return {p,total,wr,...v,note};
+    }).sort((a,b)=> (b.wr-a.wr) || (b.total-a.total));
+    document.getElementById('pairsTable').innerHTML = pairRows.length ? pairRows.slice(0,20).map(r=>`
+      <tr><td>${pairName(r.p)}</td><td class="good">${r.wins}</td><td class="bad">${r.losses}</td><td>${r.total}</td><td>${pct(r.wr)}</td><td>${r.note}</td></tr>
+    `).join('') : '<tr><td colspan="6" class="muted">No pair results yet. Waiting for live signals.</td></tr>';
+
+    // memory
+    const mem = s.memory || {};
+    let memHtml = '';
+    const bestHour = ((((mem.best||{}).hour_block)||[])[0]);
+    const worstHour = ((((mem.worst||{}).hour_block)||[])[0]);
+    const bestDay = ((((mem.best||{}).weekday)||[])[0]);
+    const worstDay = ((((mem.worst||{}).weekday)||[])[0]);
+    if(bestHour) memHtml += `<div><b>Best time:</b> <span class="good">${bestHour.label}</span> (win rate ${pct(bestHour.win_rate)}, ${bestHour.wins}W/${bestHour.losses}L)</div>`;
+    if(worstHour) memHtml += `<div><b>Worst time:</b> <span class="bad">${worstHour.label}</span> (win rate ${pct(worstHour.win_rate)}, ${worstHour.wins}W/${worstHour.losses}L)</div>`;
+    if(bestDay) memHtml += `<div><b>Best day:</b> <span class="good">${bestDay.label}</span> (${pct(bestDay.win_rate)})</div>`;
+    if(worstDay) memHtml += `<div><b>Worst day:</b> <span class="bad">${worstDay.label}</span> (${pct(worstDay.win_rate)})</div>`;
+    const coverage = mem.coverage || {};
+    memHtml += `<div style="margin-top:8px" class="small">Time memory coverage: ${coverage.pair_time_slots||0} learned slots out of ${coverage.pair_time_slots_total||0} (${coverage.coverage_pct||0}%). More data = smarter choices.</div>`;
+    if(!memHtml) memHtml = 'No memory yet. The bot needs more closed candles/signals to learn times and days.';
+    document.getElementById('memoryBox').innerHTML = memHtml;
+
+    // patterns / mistakes
+    const patternsCount = (s.patterns && (s.patterns.saved||s.patterns.count||s.patterns.total)) || 0;
+    let pat = '';
+    pat += `<div><b>Pattern memory:</b> ${patternsCount ? patternsCount + ' saved patterns' : 'learning patterns now (saved automatically as history grows)'}.</div>`;
+    pat += `<div class="small" style="margin-top:6px">A pattern means the bot saw similar last 4-5 candles before. If the same pattern often ended UP or DOWN, the bot remembers it.</div>`;
+    const badPairs = pairRows.filter(x=>x.total>=10 && x.wr < 0.5).slice(0,3);
+    const goodPairs = pairRows.filter(x=>x.total>=10 && x.wr >= 0.55).slice(0,3);
+    pat += `<div style="margin-top:8px"><b>Good pairs now:</b> ${goodPairs.length? goodPairs.map(x=>pairName(x.p)+' ('+pct(x.wr)+')').join(', ') : 'not enough data yet'}</div>`;
+    pat += `<div><b>Bad pairs now:</b> ${badPairs.length? badPairs.map(x=>pairName(x.p)+' ('+pct(x.wr)+')').join(', ') : 'no clearly bad pair yet'}</div>`;
+    pat += `<div style="margin-top:8px"><b>Mistake rule:</b> if a pair/pattern starts losing a lot, the bot gives it less trust and can avoid it.</div>`;
+    document.getElementById('patternsBox').innerHTML = pat;
+
+    // recent table
+    const recentRows = (s.recent||[]).slice(0,20);
+    document.getElementById('recentTable').innerHTML = recentRows.length ? recentRows.map(r=>`
+      <tr>
+        <td>${fmtTime(r.trade_start)}</td>
+        <td>${pairName(r.pair)}</td>
+        <td>${dirText(r.direction)}</td>
+        <td>${simpleResult(r.result)}</td>
+        <td class="small">${humanStrategy(r.strategy)}</td>
+      </tr>
+    `).join('') : '<tr><td colspan="5" class="muted">No results yet.</td></tr>';
+
+    // strategies
+    const strategies = s.strategies || {};
+    const spairs = Object.keys(strategies).sort();
+    document.getElementById('strategyTable').innerHTML = spairs.length ? spairs.map(p=>{
+      const st = strategies[p] || {};
+      return `<tr><td>${pairName(p)}</td><td class="small">${humanStrategy(st.spec)}</td><td>${pct(st.oos_win_rate||0)}</td><td class="small">Used for this pair only. Bot can replace it if a better one is found.</td></tr>`;
+    }).join('') : '<tr><td colspan="4" class="muted">No strategy data.</td></tr>';
+
+  }catch(e){
+    document.getElementById('status').innerHTML = '<span class="bad">ERROR</span>';
+    document.getElementById('statusNote').textContent = 'Could not load dashboard data.';
+  }
 }
-async function poll(){
-  try{ const r=await fetch('/api/state?t='+Date.now(),{cache:'no-store'}); draw(r.ok?await r.json():null); }
-  catch(e){ draw(null); }
-}
-poll(); setInterval(poll,2000);
+load();
+setInterval(load, 2000);
 </script>
 </body>
 </html>

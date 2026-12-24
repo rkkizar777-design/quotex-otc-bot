@@ -118,6 +118,8 @@ class PrecisionSignalEngine:
             "recent": recent,
             "learning": self.weights.summary(),
             "memory": self.time_memory.summary(),
+            "patterns": {"pairs": len(getattr(self, "patterns", None).data) if getattr(self, "patterns", None) else 0,
+                         "total": sum(len(v) for v in (self.patterns.data.values() if getattr(self, "patterns", None) else []))},
             "supabase_status": (self.sync.status if self.sync else "disabled (local only)"),
             "supabase_rows_written": (self.sync.rows_written if self.sync else 0),
             "supabase_bytes_written": (self.sync.bytes_written if self.sync else 0),
@@ -209,12 +211,27 @@ class PrecisionSignalEngine:
                 continue
             candidates.append((rank, pair, "UP" if d > 0 else "DOWN", strat, d))
         if not candidates:
-            return None
+            # fallback: choose best available direction (no random), so bot still acts every 3 min
+            fallback = []
+            for pair, default in self.strategies.items():
+                strat = self.strategy_for(pair, decision_ts)
+                hist = self.store.history(pair)
+                if not hist or hist[-1].ts > target_start - 60:
+                    continue
+                d = strat.direction(BarArrays(hist), len(hist) - 1)
+                if d == 0:
+                    continue
+                pdir, pconf, pn = self.patterns.score(pair, hist, n=5)
+                rank = strat.score + 0.1 * self.time_memory.pair_edge(pair)
+                if pn >= 8 and pdir == d:
+                    rank += min(0.08, pconf)
+                fallback.append((rank, pair, "UP" if d > 0 else "DOWN", strat, d))
+            if not fallback:
+                return None
+            fallback.sort(key=lambda x: x[0], reverse=True)
+            candidates = [fallback[0]]
         candidates.sort(key=lambda x: x[0], reverse=True)
         score, pair, direction, strat, d = candidates[0]
-        # final confidence gate
-        if score < 0.07:
-            return None
         wd, hb, mo = slot_of(target_start)
         hist = self.store.history(pair)
         x = features_at(hist, len(hist) - 1, 0, strat.oos_win_rate - 0.5)
