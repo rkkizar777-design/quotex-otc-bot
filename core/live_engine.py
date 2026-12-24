@@ -172,6 +172,30 @@ class PrecisionSignalEngine:
     def strategy_for(self, pair: str, decision_ts: int) -> Strategy:
         return self.time_memory.strategy_for(pair, decision_ts, self.strategies)
 
+    @staticmethod
+    def _trend_5m(hist: List[Candle]) -> int:
+        """Simple 5m context from 1m candles: +1 up, -1 down, 0 unclear."""
+        if len(hist) < 30:
+            return 0
+        closes = [c.close for c in hist[-30:]]
+        # build 5m closes
+        fives = []
+        chunk = []
+        for c in hist[-30:]:
+            chunk.append(c)
+            if len(chunk) == 5:
+                fives.append(chunk[-1].close)
+                chunk = []
+        if len(fives) < 4:
+            return 0
+        ema_fast = fives[-1]
+        ema_slow = sum(fives[-6:]) / min(6, len(fives))
+        if ema_fast > ema_slow * 1.00005:
+            return 1
+        if ema_fast < ema_slow * 0.99995:
+            return -1
+        return 0
+
     def evaluate_at(self, decision_ts: int, target_start: int) -> Optional[dict]:
         """Evaluate all 28 pair strategies at decision D for target candle [T, T+60)."""
         # Strict sequencing: never emit another signal while one is still running;
@@ -218,6 +242,8 @@ class PrecisionSignalEngine:
                     rank += min(0.12, pconf)   # pattern agrees
                 elif pdir == -d and pconf >= 0.12:
                     continue                    # strong opposite pattern = danger
+            # 5m context (not blind to 1m noise)
+            t5 = self._trend_5m(hist)
             # proof score: multiple conditions must agree
             proof = 0
             if strat.oos_win_rate >= (be + 0.04): proof += 1
@@ -225,9 +251,10 @@ class PrecisionSignalEngine:
             if strat.score > 0.08: proof += 1
             if pdir == d and pn >= 8: proof += 1
             if self.time_memory.pair_edge(pair) > 0: proof += 1
-            # time/slot memory proof
-            tm = self.time_memory.data.get("best", {})
-            proof += 0
+            if t5 == d: proof += 1
+            # if 5m trend is opposite, need stronger proof
+            if t5 == -d:
+                proof -= 1
             # reversal setups need extra proof
             spec = (strat.spec or "").lower()
             is_reversal = any(k in spec for k in ("_rev", "engulf", "hammer", "streak", "bb_10_1.5_rev", "bb_10_2.0_rev", "bb_20_1.5_rev", "bb_20_2.0_rev"))
