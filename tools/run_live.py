@@ -72,6 +72,28 @@ def on_event(ev: dict) -> None:
         print(f"[telegram] notify error: {type(e).__name__}: {e}", flush=True)
 
 
+def _bootstrap_history(engine: PrecisionSignalEngine) -> None:
+    """Fetch recent candles on startup so cloud/ephemeral runs have enough lookback."""
+    try:
+        from feeds.xcharts_live import XChartsLiveFeed
+        need = [p for p in sorted(engine.strategies) if len(engine.store.history(p)) < 120]
+        if not need:
+            return
+        print(f"[boot] bootstrapping recent history for {len(need)} pairs...", flush=True)
+        feed = XChartsLiveFeed(
+            os.path.join(ROOT, "config", "xcharts.local.json"),
+            pairs=need,
+            tick_log="",
+        )
+        feed.history_limit = 200
+        def _save(c): engine.store.append(c)
+        feed._bootstrap(_save)
+        feed.close()
+        print(f"[boot] history bootstrap done; candles stored={sum(len(h) for h in engine.store.iter_all())}", flush=True)
+    except Exception as e:
+        print(f"[boot] history bootstrap skipped: {type(e).__name__}: {e}", flush=True)
+
+
 def main():
     stop = threading.Event()
     print("[boot] loading 28 per-pair strategies, long-term memory and adaptive weights…", flush=True)
@@ -79,6 +101,16 @@ def main():
     engine.sync = MinimalSync(ROOT)
     engine.publisher = GitHubStatusPublisher(ROOT)
     engine_ref["obj"] = engine
+    _bootstrap_history(engine)
+    # rebuild memory/weights after bootstrap so fresh cloud boots have context
+    try:
+        engine.time_memory.rebuild(engine.store, engine.strategies, optimize=False)
+        if engine.weights.updates == 0:
+            from core.learner import train_from_history
+            train_from_history(engine.store, engine.strategies, engine.weights)
+        engine._write_status()
+    except Exception as e:
+        print(f"[boot] post-bootstrap rebuild skipped: {e}", flush=True)
     print(f"[boot] ready: {len(engine.strategies)} pairs, {engine.weights.updates} weight updates, "
           f"{engine.time_memory.data['coverage'].get('pair_time_slots', 0)} time slots learned", flush=True)
 
