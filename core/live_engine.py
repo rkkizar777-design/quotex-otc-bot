@@ -91,6 +91,18 @@ class PrecisionSignalEngine:
             if isinstance(rec, dict):
                 rec["blocked_until"] = 0
                 rec["streak"] = 0
+        # one-time stats reset requested by user
+        if not self.time_memory.data.get("stats_reset_2026_12_25_v2"):
+            self.rows = []
+            self.signals = 0
+            self.wins = 0
+            self.pending = None
+            try:
+                with open(self.results_path, "w", newline="", encoding="utf-8") as f:
+                    csv.DictWriter(f, fieldnames=SIGNAL_FIELDS, extrasaction="ignore").writeheader()
+            except Exception:
+                pass
+            self.time_memory.data["stats_reset_2026_12_25_v2"] = True
         self.time_memory.save()
 
     def set_ticks(self, n: int) -> None:
@@ -419,8 +431,8 @@ class PrecisionSignalEngine:
             d = strat.direction(BarArrays(hist), len(hist) - 1)
             if d == 0:
                 continue
-            # balanced edge gate: quality + quantity
-            if strat.oos_signals < 20 or strat.oos_win_rate < (be + 0.03) or strat.oos_expectancy <= 0:
+            # strict edge gate: quality + quantity (OTC is noisy)
+            if strat.oos_signals < 20 or strat.oos_win_rate < (be + 0.05) or strat.oos_expectancy <= 0:
                 continue
             direction = "UP" if d > 0 else "DOWN"
             rank = strat.score + 0.15 * self.time_memory.pair_edge(pair)
@@ -494,21 +506,31 @@ class PrecisionSignalEngine:
             ctx_map[pair] = {"t5": t5, "pdir": pdir, "pn": pn, "ml": round(ml, 4),
                              "reasons": reasons, "reversal": is_reversal, "proof": reasons,
                              "fallback": False, "loss_key": loss_key}
-            if is_reversal and reasons < 4:
+            # dynamic strictness from recent real performance
+            recent10 = [r for r in self.rows[-10:] if r.get("result") in ("WIN","LOSS")]
+            recent_wr = (sum(1 for r in recent10 if r.get("result")=="WIN")/len(recent10)) if recent10 else 0.5
+            min_reasons = 4
+            if recent_wr < 0.45:
+                min_reasons = 5
+            if is_reversal and reasons < (min_reasons + 1):
                 continue
-            if (not is_reversal) and reasons < 3:
+            if (not is_reversal) and reasons < min_reasons:
                 continue
-            # adaptive model veto: if model strongly disagrees, skip
-            if ml <= 0.42 and reasons < 5:
+            # adaptive model veto: if model disagrees, skip
+            if ml <= 0.48 and reasons < 6:
+                continue
+            # avoid pair after 2 recent losses unless very strong
+            recent_pair = [r for r in self.rows[-20:] if r.get("pair")==pair and r.get("result") in ("WIN","LOSS")]
+            if len(recent_pair) >= 2 and all(r.get("result")=="LOSS" for r in recent_pair[-2:]) and reasons < 6:
                 continue
             # final adaptive score
-            final = rank + (ml - 0.5) * 0.25 + reasons * 0.01
-            if final <= 0.0:
+            final = rank + (ml - 0.5) * 0.35 + reasons * 0.015
+            if final <= 0.05:
                 continue
             candidates.append((final, pair, direction, strat, d))
 
         if not candidates:
-            # Adaptive fallback: still non-stop, but chooses best learned direction.
+            # Adaptive fallback: only strong learned setups (skip noise).
             fallback = []
             for pair, default in self.strategies.items():
                 if not self.schedule.is_open(pair, decision_ts):
@@ -552,32 +574,10 @@ class PrecisionSignalEngine:
                 ctx_map[pair] = {"t5": t5, "pdir": pdir, "pn": pn, "ml": round(ml, 4),
                                  "reasons": reasons, "reversal": False, "proof": reasons,
                                  "fallback": True, "loss_key": loss_key}
-                fallback.append((final, pair, direction, strat, d))
+                if reasons >= 3 and ml >= 0.48 and final > 0.02:
+                    fallback.append((final, pair, direction, strat, d))
             if not fallback:
-                # absolute last resort: keep engine non-stop
-                for pair, default in self.strategies.items():
-                    if not self.schedule.is_open(pair, decision_ts):
-                        continue
-                    hist = self.store.history(pair)
-                    if len(hist) < 5 or hist[-1].ts > target_start - 60:
-                        continue
-                    last = hist[-1]
-                    d = 1 if last.close >= last.open else -1
-                    strat = self.strategy_for(pair, decision_ts)
-                    direction = "UP" if d > 0 else "DOWN"
-                    loss_key = f"{pair}|{direction}|{strat.spec}|{hb}"
-                    rank = strat.score
-                    lesson = (self.time_memory.data.get("loss_lessons", {}) or {}).get(loss_key)
-                    if isinstance(lesson, dict):
-                        lw = int(lesson.get("losses", 0)); ww = int(lesson.get("wins", 0))
-                        if lw > ww:
-                            rank -= min(0.20, 0.04 * (lw - ww))
-                    ctx_map.setdefault(pair, {"t5": 0, "pdir": 0, "pn": 0, "ml": 0.5,
-                                              "reasons": 0, "reversal": False, "proof": 0,
-                                              "fallback": True, "loss_key": loss_key})
-                    fallback.append((rank, pair, direction, strat, d))
-            if not fallback:
-                return None
+                return None  # no safe setup: skip (better than bad trade)
             fallback.sort(key=lambda x: x[0], reverse=True)
             candidates = [fallback[0]]
         candidates.sort(key=lambda x: x[0], reverse=True)
