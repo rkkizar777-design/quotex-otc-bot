@@ -757,7 +757,7 @@ class PrecisionSignalEngine:
         self.closed_candles += 1
         self.store.append(candle)
         try:
-            if str(candle.pair).endswith('_otc'):
+            if str(candle.pair).endswith('_otc') and (int(time.time()) - int(candle.ts)) <= 120:
                 o=candle.open; c=candle.close; h=candle.high; l=candle.low
                 move = 'UP' if c>o else ('DOWN' if c<o else 'FLAT')
                 self._log_engine('candle', pair=candle.pair, tf='1m', ts=candle.ts, o=round(o,6), h=round(h,6), l=round(l,6), c=round(c,6), move=move)
