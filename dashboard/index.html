@@ -144,9 +144,10 @@
   <div class="section card">
     <h2 style="margin-top:0">⬇️ Save everything CandleMind learned (portable backup)</h2>
     <div class="explain">One downloadable file holds the whole brain: every pair's best and alternative strategies, all candle-pattern fingerprints, the adaptive weights, best/worst times and days, every learned pair/time slot, all loss lessons, every real signal/win/loss, and the saved closed-candle history. <b>No passwords, tokens, or API keys are inside.</b></div>
-    <div>
-      <button class="btn" id="btnExport" type="button">⬇️ Download all learning (backup)</button>
-      <button class="btn alt" id="btnRestore" type="button">⬆️ Restore backup file</button>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn" id="btnExport" type="button">Download learning backup (JSON)</button>
+      <button class="btn" id="btnExportHistory" type="button" style="background:#14532d">Download ALL candles/history (ZIP)</button>
+      <button class="btn alt" id="btnRestore" type="button">Restore backup file</button>
       <input type="file" id="fileImport" accept=".json,application/json" style="display:none" />
     </div>
     <div class="small" id="backupStats" style="margin-top:8px"></div>
