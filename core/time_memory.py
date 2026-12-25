@@ -198,19 +198,24 @@ class TimeMemory:
                                              "win_rate": round(best_stats[1], 4),
                                              "expectancy": round(best_stats[0], 4),
                                              "bars": n_bars})
-        pair_slot_proofs.sort(key=lambda x: (x["expectancy"], x["signals"]), reverse=True)
-        self.data["pair_slot_proofs"] = pair_slot_proofs[:600]
-
-        self.data["slot_strategies"] = slot_strats
         self.data["proofs"] = proofs
         self.data["best"] = {k: sorted(v, key=lambda x: x["expectancy"], reverse=True)[:5]
                              for k, v in proofs.items()}
         self.data["worst"] = {k: sorted(v, key=lambda x: x["expectancy"])[:5]
                               for k, v in proofs.items()}
         total_slots = len(pair_strategies) * 7 * 6
-        coverage["pair_time_slots"] = sum(len(v) for v in slot_strats.values())
+        if optimize:
+            pair_slot_proofs.sort(key=lambda x: (x["expectancy"], x["signals"]), reverse=True)
+            self.data["pair_slot_proofs"] = pair_slot_proofs[:600]
+            self.data["slot_strategies"] = slot_strats
+            n_slots = sum(len(v) for v in slot_strats.values())
+        else:
+            # Preserve restored/learned slot strategies on non-optimizing rebuilds
+            # (e.g. right after boot restore), only refreshing the coverage count.
+            n_slots = sum(len(v) for v in (self.data.get("slot_strategies") or {}).values())
+        coverage["pair_time_slots"] = n_slots
         coverage["pair_time_slots_total"] = total_slots
-        coverage["coverage_pct"] = round(100.0 * coverage["pair_time_slots"] / max(1, total_slots), 2)
+        coverage["coverage_pct"] = round(100.0 * n_slots / max(1, total_slots), 2)
         self.data["coverage"] = coverage
         self.save()
         return self.data

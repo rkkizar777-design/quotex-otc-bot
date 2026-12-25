@@ -590,6 +590,16 @@ class RegressionTests(unittest.TestCase):
         tm.rebuild(store, {pair: strat}, optimize=True)
         self.assertGreater(tm.data["coverage"]["pair_time_slots"], 0)
         self.assertTrue(tm.data.get("pair_slot_proofs"))
+        # A non-optimizing boot rebuild must not wipe restored slot memory.
+        slots = tm.data["slot_strategies"]
+        proofs = tm.data["pair_slot_proofs"]
+        changes = len(tm.data["strategy_changes"])
+        tm2 = TimeMemory(self.tmp)
+        tm2.rebuild(store, {pair: strat}, optimize=False)
+        self.assertEqual(tm2.data["slot_strategies"], slots)
+        self.assertEqual(tm2.data["pair_slot_proofs"], proofs)
+        self.assertEqual(tm2.data["coverage"]["pair_time_slots"], sum(len(v) for v in slots.values()))
+        self.assertEqual(len(tm2.data["strategy_changes"]), changes)
 
 
 if __name__ == "__main__":
