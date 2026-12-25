@@ -308,7 +308,7 @@ class RegressionTests(unittest.TestCase):
         eng.on_candle(c1)
         r1 = [e for e in events if e["type"] == "result"][-1]
         self.assertEqual(r1["result"], "WIN")
-        self.assertEqual(len(r1.get("chart_candles") or []), 7)
+        self.assertEqual(len(r1.get("chart_candles") or []), 16)
         self.assertEqual(int(r1["chart_candles"][-1]["ts"]), T + 60)
         # second signal after 4 minutes
         T2 = T + 240
@@ -319,10 +319,10 @@ class RegressionTests(unittest.TestCase):
         eng.on_candle(c2)
         r2 = [e for e in events if e["type"] == "result"][-1]
         self.assertEqual(r2["result"], "LOSS")
-        self.assertEqual(len(r2.get("chart_candles") or []), 7)
+        self.assertEqual(len(r2.get("chart_candles") or []), 16)
         self.assertEqual(eng.signals, 2)
         self.assertEqual(eng.wins, 1)
-        self.assertEqual(eng.last_chart_candles, 7)
+        self.assertEqual(eng.last_chart_candles, 16)
         # CSV must contain exactly the declared fields and both resolved rows
         with open(eng.results_path, newline="", encoding="utf-8") as f:
             rd = csv.DictReader(f)
