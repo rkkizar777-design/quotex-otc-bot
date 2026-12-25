@@ -261,7 +261,7 @@ def _worker() -> None:
                         try:
                             store = CandleStore(os.path.join(ROOT, "data", "candles"))
                             hist = store.history((ev or {}).get("pair", ""))
-                            rows = [c.row() for c in hist[-5:]]
+                            rows = [c.row() for c in hist[-7:]]
                         except Exception:
                             rows = []
                     candles = []
