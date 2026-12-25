@@ -82,6 +82,13 @@ class PrecisionSignalEngine:
         self.patterns = PatternMemory(root)
         self.schedule = PairSchedule(root)
         self.weights = AdaptiveWeights(root)
+        self.pair_profiles = {}
+        try:
+            pp = os.path.join(root, 'memory', 'pair_profiles.json')
+            if os.path.exists(pp):
+                self.pair_profiles = (json.load(open(pp, encoding='utf-8')) or {}).get('pairs', {})
+        except Exception:
+            self.pair_profiles = {}
         if self.weights.updates == 0:
             train_from_history(self.store, self.strategies, self.weights)
         self._backfill_loss_memory_from_rows()
@@ -478,6 +485,40 @@ class PrecisionSignalEngine:
                 rank += 0.02; reasons += 1
             if avg_rng > 0 and 0.6 <= (rng / avg_rng) <= 1.8:
                 rank += 0.01
+            # per-pair historical behavior (deep profile)
+            prof = (self.pair_profiles or {}).get(pair) or {}
+            cont = (prof.get('continuation') or {})
+            if d == 1:
+                c2 = cont.get('after2up') or {}
+                n=c2.get('n',0); c=c2.get('cont',0)
+                if n>=20:
+                    rate=c/n
+                    if rate>=0.55: rank += min(0.03,(rate-0.5)*0.2); reasons += 1
+                    elif rate<=0.45: rank -= min(0.03,(0.5-rate)*0.2)
+            else:
+                c2 = cont.get('after2down') or {}
+                n=c2.get('n',0); c=c2.get('cont',0)
+                if n>=20:
+                    rate=c/n
+                    if rate>=0.55: rank += min(0.03,(rate-0.5)*0.2); reasons += 1
+                    elif rate<=0.45: rank -= min(0.03,(0.5-rate)*0.2)
+            rn = (prof.get('round_number') or {})
+            rn_n = int(rn.get('total',0) or 0)
+            if rn_n >= 30:
+                up_after = int(rn.get('up_after',0) or 0); down_after = int(rn.get('down_after',0) or 0)
+                # round-number reaction bias
+                # compute proximity now
+                price = last.close
+                step = 0.001
+                for st in (0.0001,0.0005,0.001,0.005,0.01,0.05,0.1,0.5,1.0):
+                    if abs(price-round(price/st)*st)/st < 0.05:
+                        step = st; break
+                dist_ratio = abs(price-round(price/step)*step)/step
+                if dist_ratio < 0.05:
+                    if d == 1 and up_after > down_after: rank += 0.01
+                    if d == -1 and down_after > up_after: rank += 0.01
+                    if d == 1 and down_after > up_after + 3: rank -= 0.01
+                    if d == -1 and up_after > down_after + 3: rank -= 0.01
 
             # learn from past losses: timing/setup memory ADJUSTS ranking (no hard block/cooldown)
             loss_key = f"{pair}|{direction}|{strat.spec}|{hb}"

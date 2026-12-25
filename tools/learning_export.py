@@ -276,6 +276,7 @@ def build_bundle(root: str = ROOT, candles_per_pair: int = 2000) -> dict:
         "weights": weights,
         "time_memory": tm,
         "patterns": patterns,
+        "pair_profiles": _load_json(os.path.join(root, 'memory', 'pair_profiles.json'), {}),
         "strategies": strategies,
         "signal_history": signals,
         "candles_gz_b64": packed,
