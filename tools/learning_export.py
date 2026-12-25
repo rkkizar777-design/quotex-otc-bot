@@ -36,7 +36,8 @@ READ_ME = (
     "patterns=4-5 candle fingerprint outcomes; strategies=per-pair walk-forward "
     "strategies; signal_history=all real WIN/LOSS signals; candles_gz_b64=gzip+base64 "
     "JSON of {pair: [[close_ts, open, high, low, close], ...]}; summary=human/AI-readable "
-    "digest. Import this file into a new CandleMind bot to preserve everything learned."
+    "digest; human_report=plain-language explanation of what was learned. "
+    "Import this file into a new CandleMind bot to preserve everything learned."
 )
 
 
@@ -146,8 +147,39 @@ def _digest(bundle: dict) -> dict:
     }
 
 
+def _collect_source_code(root: str) -> dict:
+    include = []
+    for base in ("core", "feeds", "tools", "dashboard", "hosting/src", "hosting/public", ".github/workflows"):
+        p = os.path.join(root, base)
+        if not os.path.isdir(p):
+            continue
+        for dp, _, fns in os.walk(p):
+            for fn in sorted(fns):
+                rel = os.path.relpath(os.path.join(dp, fn), root).replace("\\", "/")
+                if rel.endswith((".py", ".html", ".js", ".toml", ".yml", ".yaml", ".json", ".md", ".txt", ".bat")):
+                    include.append(rel)
+    for rel in ("README.md", "requirements.txt", "Procfile", "start.bat", "config/strategies.json",
+                "config/schedule_utc_plus_1.json", "config/pairs.json", "config/discovered_pairs.json"):
+        if os.path.exists(os.path.join(root, rel)):
+            include.append(rel)
+    out = {}
+    for rel in sorted(set(include)):
+        low = rel.lower()
+        if any(x in low for x in ("telegram.local", "supabase.local", "github.local", ".local.json", "__pycache__")):
+            continue
+        try:
+            with open(os.path.join(root, rel), encoding="utf-8", errors="ignore") as f:
+                txt = f.read()
+        except Exception:
+            continue
+        if SECRET_VALUE_RE.search(txt):
+            txt = SECRET_VALUE_RE.sub("[REDACTED_SECRET]", txt)
+        out[rel] = txt
+    return out
+
+
 def build_bundle(root: str = ROOT, candles_per_pair: int = 2000) -> dict:
-    """Create one portable, secret-free JSON bundle of all learned state."""
+    """Create one portable, secret-free JSON bundle of all learned state + code/spec."""
     weights = _load_json(os.path.join(root, "weights", "live_weights.json"))
     tm = _load_json(os.path.join(root, "memory", "time_memory.json"))
     patterns = _load_json(os.path.join(root, "memory", "patterns.json"))
@@ -169,14 +201,119 @@ def build_bundle(root: str = ROOT, candles_per_pair: int = 2000) -> dict:
         "format": BUNDLE_VERSION,
         "created_at": dt.datetime.now(dt.timezone.utc).isoformat(),
         "readme": READ_ME,
+        "bot_blueprint": {
+            "name": "CandleMind",
+            "goal": "OTC 1-minute currency signal bot (no auto-trading), adaptive learning from real results.",
+            "market_rules": {
+                "pairs": "Currency OTC pairs only (Quotex-style *-OTCq / *_otc), no crypto/gold/silver/indices.",
+                "timeframe": "1m candles",
+                "decision_time": "T-30 seconds before target candle start",
+                "trade_window": "[T, T+60) UTC",
+                "result_rule": "CALL/UP wins if close > open, PUT/DOWN wins if close < open",
+                "max_gap_seconds": 240,
+                "one_pending_signal": True,
+                "no_lookahead": True,
+            },
+            "decision_logic": [
+                "Scan open scheduled pairs only.",
+                "Use completed candles only (causal).",
+                "Compute strategy direction from per-pair/per-time strategy.",
+                "Score with 7+ reasons: OOS edge, OOS signal count, strategy score, 5m trend, 5-candle pattern memory, pair/time edge, ML probability, candle quality/regime.",
+                "Apply loss-learning penalties from past pair/direction/time/strategy outcomes (adaptive, not hard block).",
+                "Pick best-scoring candidate; send signal at T-30; resolve at T+60.",
+            ],
+            "learning_system": [
+                "Adaptive weights update on every closed candle.",
+                "Loss/timing memory stores result, cause, pair, direction, time block, strategy.",
+                "Pattern memory stores 5-candle fingerprint outcomes.",
+                "Time memory rebuilds per-pair/time-slot strategies.",
+                "Background evolution optimizes strategies from history.",
+                "Portable backup/restore merges learning state.",
+            ],
+            "runtime": {
+                "backend": "Python + Render web service",
+                "dashboard": "Cloudflare Worker/static dashboard + /api/state/export/import",
+                "state_backup": "GitHub state files + downloadable JSON export",
+                "telegram": "Signal and result messages + chart photo",
+            },
+            "important_env_vars": ["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "TELEGRAM_TZ_OFFSET_HOURS", "GITHUB_TOKEN", "PYTHON_VERSION"],
+        },
+        "rebuild_instructions_for_ai": [
+            "Read this JSON fully. Use bot_blueprint + source_code + learned_state to recreate the bot.",
+            "Restore learned_state files first (weights, time_memory, patterns, strategies, signal_history, candles).",
+            "Keep timing/causality rules exact; do not add lookahead.",
+            "Keep OTC-only currency pairs and schedule enforcement.",
+            "Use source_code as reference implementation; preserve secrets outside repo/env only.",
+            "After rebuild, run tests and verify /api/state, Telegram signal/result, and /api/export.",
+        ],
         "weights": weights,
         "time_memory": tm,
         "patterns": patterns,
         "strategies": strategies,
         "signal_history": signals,
         "candles_gz_b64": packed,
+        "source_code": _collect_source_code(root),
     })
     bundle["summary"] = _digest(bundle)
+    s = bundle["summary"]
+    tm = bundle.get("time_memory") or {}
+    pair_lines = []
+    for p in (s.get("pairs") or [])[:40]:
+        slots = len(p.get("time_slots_learned") or [])
+        pair_lines.append(f"- {p.get('pair')}: best strategy={p.get('best_strategy')} | OOS winrate={p.get('oos_win_rate')} | OOS signals={p.get('oos_signals')} | time slots learned={slots} | patterns={p.get('patterns_known')}")
+    cause_lines = [f"- {k}: {v}" for k,v in (s.get('top_loss_causes') or [])[:10]]
+    best_times = []
+    for k,v in (s.get('best_times') or {}).items():
+        for item in (v or [])[:3]:
+            best_times.append(f"- {k}: {item.get('label')} winrate={item.get('win_rate')} expectancy={item.get('expectancy')} signals={item.get('signals')}")
+    worst_times = []
+    for k,v in (s.get('worst_times') or {}).items():
+        for item in (v or [])[:3]:
+            worst_times.append(f"- {k}: {item.get('label')} winrate={item.get('win_rate')} expectancy={item.get('expectancy')} signals={item.get('signals')}")
+    bundle["human_report"] = {
+        "what_this_file_is": "This is CandleMind's learned brain backup. It contains real learning, not only win/loss totals.",
+        "learned_summary": {
+            "total_real_signals": s.get("signals"),
+            "wins": s.get("wins"),
+            "losses": s.get("losses"),
+            "win_rate": s.get("win_rate"),
+            "learning_updates": s.get("learning_updates"),
+            "pairs_learned": s.get("pairs_learned"),
+            "time_slots_learned": s.get("time_slots_learned"),
+            "pattern_fingerprints": s.get("pattern_fingerprints"),
+            "lesson_setups_learned": s.get("lesson_setups"),
+        },
+        "what_bot_learned": [
+            "Best strategy per pair (walk-forward tested).",
+            "Which pair/time windows were better or worse.",
+            "Loss causes (why losses happened) and which setups lost.",
+            "5-candle pattern memory (which patterns often went UP/DOWN).",
+            "Adaptive model weights updated from real candle outcomes.",
+            "Per-pair/time learned strategy slots.",
+        ],
+        "top_loss_causes": s.get("top_loss_causes", []),
+        "best_times": s.get("best_times", {}),
+        "worst_times": s.get("worst_times", {}),
+        "pair_lessons": s.get("pairs", [])[:80],
+        "plain_text": "\n".join([
+            "CANDLEMIND LEARNED BACKUP (HUMAN READABLE)",
+            f"Signals: {s.get('signals')} | Wins: {s.get('wins')} | Losses: {s.get('losses')} | Win rate: {s.get('win_rate')}",
+            f"Learning updates: {s.get('learning_updates')} | Pairs learned: {s.get('pairs_learned')} | Time slots learned: {s.get('time_slots_learned')}",
+            f"Pattern fingerprints: {s.get('pattern_fingerprints')} | Loss lesson setups: {s.get('lesson_setups')}",
+            "",
+            "TOP LOSS CAUSES:",
+            *(cause_lines or ["- none yet"]),
+            "",
+            "BEST TIMES:",
+            *(best_times or ["- not enough data"]),
+            "",
+            "WORST TIMES:",
+            *(worst_times or ["- not enough data"]),
+            "",
+            "PAIR STRATEGIES / LEARNED SLOTS:",
+            *(pair_lines or ["- no pair data"]),
+        ]),
+    }
     return bundle
 
 
