@@ -146,7 +146,7 @@
         <div class="logo">C</div>
         <div>
           <h1>CandleMind <span class="sub">/ OTC 1m</span></h1>
-          <div class="sub mono" id="clockTop">UTC --:--:--</div>
+          <div class="sub mono" id="clockTop">UTC+1 --:--:--</div>
         </div>
       </div>
       <div class="status-row">
@@ -207,7 +207,7 @@
         <div class="label"><span>Win rate</span><span class="mono" id="wlText">7W / 3L</span></div>
         <div class="value mono" id="winRate">70.0%</div>
         <div class="bar"><span id="winBar" style="width:70%"></span><div class="marker"></div></div>
-        <div class="sub">Breakeven marker at 54.0% (85% payout).</div>
+        <div class="sub">Breakeven marker at 54.1% (85% payout).</div>
       </div>
       <div class="glass card stagger" style="animation-delay:.22s">
         <div class="label"><span>Saved candles</span><span class="mono">OHLC</span></div>
@@ -309,7 +309,27 @@ const SNAPSHOT = {running:false,feed:"--",ticks:0,last_update:0,now:Math.floor(D
 const $=(id)=>document.getElementById(id);
 const fmtNum=(n)=>Number(n||0).toLocaleString('en-US');
 const fmtPct=(n)=>(Number(n||0)*100).toFixed(1)+'%';
-const fmtTime=(ts)=>{ if(!ts) return '--:--:--'; const d=new Date(Number(ts)*1000); if(isNaN(d.getTime())) return '--:--:--'; return d.toISOString().slice(11,19); };
+const fmtTime=(ts)=>{ if(!ts) return '--:--:--'; const d=new Date((Number(ts)+3600)*1000); if(isNaN(d.getTime())) return '--:--:--'; return d.toISOString().slice(11,19); };
+const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+function nextOpenSec(windows, now){
+  if(!windows||!windows.length) return 0;
+  const base=new Date((now+3600)*1000);
+  let best=0;
+  for(let off=0; off<=8; off++){
+    const day=new Date(Date.UTC(base.getUTCFullYear(),base.getUTCMonth(),base.getUTCDate()+off));
+    for(const w of windows){
+      if(!(w.days||[]).includes(DAYS[day.getUTCDay()])) continue;
+      const [sh,sm]=String(w.start||'00:00').split(':').map(Number);
+      const [eh,em]=String(w.end||'23:59').split(':').map(Number);
+      const start=Date.UTC(day.getUTCFullYear(),day.getUTCMonth(),day.getUTCDate(),(sh||0)-1,sm||0)/1000;
+      const end=Date.UTC(day.getUTCFullYear(),day.getUTCMonth(),day.getUTCDate(),(eh||0)-1,em||0)/1000 + (eh<=sh?86400:0);
+      if(start>now && end>start && (!best||start<best)) best=start;
+    }
+    if(best) return best;
+  }
+  return 0;
+}
+const fmtDur=(s)=>{ s=Math.max(0,Math.round(s)); const h=Math.floor(s/3600), m=Math.floor((s%3600)/60); return h?`${h}h ${m}m`:`${m}m`; };
 const pairLabel=(p)=>String(p||'').replace(/_otc$/i,'').toUpperCase();
 const niceStrategy=(s)=>String(s||'').replace(/_/g,' ').replace(/emacross/g,'EMA').replace(/macd/g,'MACD').replace(/rsi/g,'RSI').replace(/\bbb\b/g,'BB').replace(/sma/g,'SMA').replace(/atrbrk/g,'ATR').replace(/stoch/g,'Stoch').replace(/\bmom\b/g,'Momentum').replace(/ IF /g,' · ').replace(/ AND /g,' + ');
 let state=SNAPSHOT, expanded=new Set(), pollTimer=null, lastFetchAt=0, serverNowBase=0, localBase=Date.now();
@@ -318,8 +338,8 @@ function setText(id,v){const el=$(id); if(el && el.textContent!==String(v)) el.t
 function setHTML(id,v){const el=$(id); if(el && el.innerHTML!==v) el.innerHTML=v;}
 function applyState(s){ state=s||state; lastFetchAt=Date.now(); serverNowBase=Number(state.now||0); localBase=Date.now();
   const now=nowSec();
-  setText('clockTop','UTC '+new Date(now*1000).toISOString().slice(11,19));
-  const fresh=Math.max(0, Math.floor(Date.now()/1000)-Number(state.last_update||0));
+  setText('clockTop','UTC+1 '+fmtTime(now));
+  const fresh=Math.max(0, now-Number(state.last_update||0));
   const running=!!state.running && fresh < 180;
   setText('runText', running?'RUNNING':'STALE'); $('runDot').classList.toggle('warn', !running);
   setText('feedName', state.feed||'--'); setText('tickCount', fmtNum(state.ticks||0));
@@ -327,6 +347,10 @@ function applyState(s){ state=s||state; lastFetchAt=Date.now(); serverNowBase=Nu
   setText('lastUpdate','Last update: '+(state.last_update?fresh+'s ago':'--'));
   const total=Number(state.signals_total||0), wins=Number(state.wins||0), losses=Number(state.losses||0); const wr=total>0?wins/total:Number(state.win_rate||0);
   setText('wlText', `${wins}W / ${losses}L`); setText('winRate',(wr*100).toFixed(1)+'%'); $('winBar').style.width=Math.max(0,Math.min(100,wr*100))+'%';
+  const be=state.breakeven!=null?Number(state.breakeven):0.5405;
+  const beEl=document.querySelector('.bar'); // keep marker aligned with live payout breakeven
+  const beSub=document.querySelector('#winRate')?.parentElement?.querySelector('.sub');
+  if(beSub) beSub.textContent=`Breakeven marker at ${(be*100).toFixed(1)}% (${Number(state.payout||85)}% payout).`;
   setText('candlesCount', fmtNum(state.candles_stored||0)); setText('learnCount', fmtNum((state.learning&&state.learning.updates)||0));
   const patTotal = (state.patterns&&(state.patterns.total||state.patterns.pairs))||0;
   setText('patternsCount', fmtNum(patTotal)+' patterns');
@@ -348,13 +372,15 @@ function renderHero(now){
   const show = p || last;
   const pair = show ? pairLabel(show.pair) : 'NO SIGNAL';
   setText('heroPair', pair||'NO SIGNAL');
-  const dirUp=String(show&&show.direction||'UP').toUpperCase()==='UP';
-  $('heroDir').className='dir '+(dirUp?'up':'down');
-  setText('heroDirArrow',dirUp?'↑':'↓');
-  setText('heroDirText',(dirUp?'CALL / UP':'PUT / DOWN'));
+  const dirUp=String(show&&show.direction||'').toUpperCase()==='UP';
+  const dirDn=String(show&&show.direction||'').toUpperCase()==='DOWN';
+  $('heroDir').className='dir '+(dirUp?'up':(dirDn?'down':''));
+  setText('heroDirArrow',show?(dirUp?'↑':'↓'):'—');
+  setText('heroDirText',show?(dirUp?'CALL / UP':(dirDn?'PUT / DOWN':'—')):'WAITING');
+  const expiry=Number(state.expiry_seconds||60);
   const ts=Number(show&&(show.trade_start||show.decision_ts)||0);
-  const te=Number(show&&show.trade_end||(ts?ts+60:0));
-  setText('heroWindow', ts?`${fmtTime(ts)} → ${fmtTime(te||ts+60)} UTC`:'--:--:-- → --:--:-- UTC');
+  const te=Number(show&&show.trade_end||(ts?ts+expiry:0));
+  setText('heroWindow', ts?`${fmtTime(ts)} → ${fmtTime(te||ts+expiry)} UTC+1`:'--:--:-- → --:--:-- UTC+1');
   if(p){ setText('heroStatus','Pending (waiting for real candle close)'); }
   else if(last){ setText('heroStatus',`Last result: ${String(last.result||'').toUpperCase()||'--'}`); }
   else { setText('heroStatus','Scanning for next setup...'); }
@@ -369,14 +395,20 @@ function renderHero(now){
 function updateCountdown(nowSec){ const p=state.pending; const ring=$('ringProgress'); const circ=452.39; const label=$('ringLabel');
   if(!p||!p.trade_end){
     const last=(state.recent&&state.recent[0])||null;
-    setText('countdown', last ? 'DONE' : '--:--');
-    if(label) label.textContent = last ? 'settled' : 'idle';
-    ring.style.strokeDashoffset=circ; return;
+    setText('countdown', last ? 'SETTLED' : '--:--');
+    if(label) label.textContent = last ? 'last signal' : 'idle';
+    ring.style.strokeDashoffset=last?0:circ; return;
   }
-  const end=Number(p.trade_end); const start=Number(p.trade_start||end-60); const left=Math.max(0,end-nowSec); const m=Math.floor(left/60), s=left%60;
+  const end=Number(p.trade_end); const start=Number(p.trade_start||end-Number(state.expiry_seconds||60));
+  const begin=Math.min(Number(p.decision_ts||start-30), start-30);
+  const phase=nowSec<start?'entry':'result';
+  const target=phase==='entry'?start:end;
+  const left=Math.max(0,target-nowSec); const m=Math.floor(left/60), s=Math.floor(left%60);
   setText('countdown', `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`);
-  if(label) label.textContent = left>0 ? 'to result' : 'settling';
-  const total=Math.max(1,end-start); const prog=Math.min(1,Math.max(0,(nowSec-start)/total)); ring.style.strokeDashoffset=String(circ*(1-prog)); }
+  if(label) label.textContent = nowSec>=end?'settling':(phase==='entry'?'to entry':'to result');
+  const total=Math.max(1,end-begin);
+  const prog=Math.min(1,Math.max(0,(nowSec-begin)/total));
+  ring.style.strokeDashoffset=String(circ*(1-prog)); }
 function renderPairs(){ const q=($('pairSearch').value||'').trim().toUpperCase(); const openOnly=$('openOnly').checked; const map={}; (state.pair_schedule||[]).forEach(p=>map[p.pair]=p);
   const all=Object.keys(state.strategies||{}).length?Object.keys(state.strategies||{}):Object.keys(map);
   const rows=all.map(pair=>{ const sch=map[pair]||{}; const st=(state.active_strategies&&state.active_strategies[pair])||(state.strategies&&state.strategies[pair])||{}; const signals=Number(st.oos_signals||0);
@@ -384,12 +416,14 @@ function renderPairs(){ const q=($('pairSearch').value||'').trim().toUpperCase()
   .filter(r=>!q||pairLabel(r.pair).includes(q)).filter(r=>!openOnly||r.open).sort((a,b)=>(b.open-a.open)||pairLabel(a.pair).localeCompare(pairLabel(b.pair)));
   setHTML('pairsList', rows.map(r=>{ const key=r.pair; const isOpen=expanded.has(key); const stratTxt=niceStrategy(r.strategy)||'—';
     const winTxt = r.windows && r.windows.length ? r.windows.map(w=>`${(w.days||[]).join('/')} ${w.start}-${w.end}`).join(' | ') : (r.always?'Always open':'No schedule');
-    return `<div class="row ${isOpen?'open':''}" data-pair="${key}"><div class="row-main"><div class="pair-name mono"><span class="dot ${r.open?'open':'closed'}"></span>${pairLabel(r.pair)}<span>-OTCq</span></div><div class="small">${r.open?'<span style="color:#86efac">Open</span>':'<span>Closed</span>'}</div><div class="hide-m strat-cell small mono" title="${stratTxt.replace(/"/g,'&quot;')}">${stratTxt}</div><div class="mono" style="text-align:right">${r.wr? (r.wr*100).toFixed(1)+'%':'--'}</div><div class="chev" style="text-align:right">▾</div></div><div class="expand"><div class="expand-inner"><div>Strategy: <span class="mono">${stratTxt}</span></div><div>OOS: <span class="mono">${r.wr? (r.wr*100).toFixed(1)+'%':'--'}</span> / <span class="mono">${r.signals||'--'}</span> signals</div><div>Status: <span class="mono">${r.open?'OPEN':'CLOSED'}</span></div><div>Schedule: <span class="mono">${winTxt}</span></div></div></div></div>`;
+    const nextAt = r.open ? 0 : nextOpenSec(r.windows, nowSec());
+    const statusTxt = r.open ? '<span style="color:#86efac">Open</span>' : (nextAt ? `Opens ${fmtDur(nextAt-nowSec())}` : '<span>Closed</span>');
+    return `<div class="row ${isOpen?'open':''}" data-pair="${key}"><div class="row-main"><div class="pair-name mono"><span class="dot ${r.open?'open':'closed'}"></span>${pairLabel(r.pair)}<span>-OTCq</span></div><div class="small">${statusTxt}</div><div class="hide-m strat-cell small mono" title="${stratTxt.replace(/"/g,'&quot;')}">${stratTxt}</div><div class="mono" style="text-align:right">${r.wr? (r.wr*100).toFixed(1)+'%':'--'}</div><div class="chev" style="text-align:right">▾</div></div><div class="expand"><div class="expand-inner"><div>Strategy: <span class="mono">${stratTxt}</span></div><div>OOS: <span class="mono">${r.wr? (r.wr*100).toFixed(1)+'%':'--'}</span> / <span class="mono">${r.signals||'--'}</span> signals</div><div>Status: <span class="mono">${r.open?'OPEN':'CLOSED'}</span></div><div>Schedule: <span class="mono">${winTxt}</span></div></div></div></div>`;
   }).join('') || `<div class="small" style="padding:18px">No pairs match.</div>`);
   document.querySelectorAll('#pairsList .row').forEach(el=>{ el.onclick=()=>{ const k=el.getAttribute('data-pair'); if(expanded.has(k)) expanded.delete(k); else expanded.add(k); renderPairs(); }; });
 }
 function renderSignals(){ const recent=(state.recent||[]).slice(0,20); setHTML('signalsList', recent.map((r,i)=>{ const key='s'+i+String(r.trade_start||''); const isOpen=expanded.has(key); const win=String(r.result||'').toUpperCase()==='WIN';
-  return `<div class="row ${isOpen?'open':''}" data-sig="${key}"><div class="signal-row"><div class="mono small">${fmtTime(r.trade_start)} UTC</div><div class="mono pair-name" style="font-size:13px">${pairLabel(r.pair)}<span>-OTCq</span></div><div class="small">${String(r.direction||'').toUpperCase()==='UP'?'CALL / UP':'PUT / DOWN'}</div><div><span class="pill-sm ${win?'win':'loss'}">${win?'WIN':'LOSS'}</span></div><div class="small hide-m mono">${niceStrategy(r.strategy).slice(0,42)}</div><div class="chev">▾</div></div><div class="expand"><div class="expand-inner"><div>Reason: <span class="mono">${niceStrategy(r.strategy)||'—'}</span></div><div>OOS: <span class="mono">${r.oos_win_rate!=null? (Number(r.oos_win_rate)*100).toFixed(1)+'%':'--'}</span></div><div>Score: <span class="mono">${r.score!=null?Number(r.score).toFixed(4):'--'}</span></div><div>Result: <span class="mono">${r.result||'--'}</span></div></div></div></div>`;
+  return `<div class="row ${isOpen?'open':''}" data-sig="${key}"><div class="signal-row"><div class="mono small">${fmtTime(r.trade_start)} UTC+1</div><div class="mono pair-name" style="font-size:13px">${pairLabel(r.pair)}<span>-OTCq</span></div><div class="small">${String(r.direction||'').toUpperCase()==='UP'?'CALL / UP':'PUT / DOWN'}</div><div><span class="pill-sm ${win?'win':'loss'}">${win?'WIN':'LOSS'}</span></div><div class="small hide-m mono">${niceStrategy(r.strategy).slice(0,42)}</div><div class="chev">▾</div></div><div class="expand"><div class="expand-inner"><div>Reason: <span class="mono">${niceStrategy(r.strategy)||'—'}</span></div><div>OOS: <span class="mono">${r.oos_win_rate!=null? (Number(r.oos_win_rate)*100).toFixed(1)+'%':'--'}</span></div><div>Score: <span class="mono">${r.score!=null?Number(r.score).toFixed(4):'--'}</span></div><div>Result: <span class="mono">${r.result||'--'}</span></div></div></div></div>`;
 }).join('') || `<div class="small" style="padding:18px">No signals yet.</div>`);
   document.querySelectorAll('#signalsList .row').forEach(el=>{ el.onclick=()=>{ const k=el.getAttribute('data-sig'); if(expanded.has(k)) expanded.delete(k); else expanded.add(k); renderSignals(); }; });
 }
@@ -423,7 +457,7 @@ async function restoreBackup(){ const msg=$('backupMsg'); const f=$('fileImport'
 $('btnExport').onclick=downloadBackup; $('btnExportHistory').onclick=downloadHistory; $('btnRestore').onclick=restoreBackup;
 const btnChoose=$('btnChooseFile'); const fileIn=$('fileImport'); const fileName=$('fileName');
 if(btnChoose && fileIn){ btnChoose.onclick=()=>fileIn.click(); fileIn.addEventListener('change', ()=>{ fileName.textContent = (fileIn.files&&fileIn.files[0])?fileIn.files[0].name:'No file selected'; }); }
-setInterval(()=>{ const n=nowSec(); const freshBase = state.last_update? (Math.max(0, n-Number(state.last_update||0))) : null; if(freshBase!=null) setText('lastUpdate','Last update: '+freshBase+'s ago'); setText('clockTop','UTC '+new Date(n*1000).toISOString().slice(11,19)); updateCountdown(n); }, 1000);
+setInterval(()=>{ const n=nowSec(); const freshBase = state.last_update? (Math.max(0, n-Number(state.last_update||0))) : null; if(freshBase!=null) setText('lastUpdate','Last update: '+freshBase+'s ago'); setText('clockTop','UTC+1 '+fmtTime(n)); updateCountdown(n); }, 1000);
 applyState(SNAPSHOT); startPolling();
 
 </script>
