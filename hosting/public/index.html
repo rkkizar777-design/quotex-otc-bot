@@ -235,7 +235,8 @@ async function downloadHistoryZip(){
     const day = new Date().toISOString().slice(0,10);
     a.download = 'candlemind-history-' + day + '.zip';
     document.body.appendChild(a); a.click(); a.remove();
-    msg.innerHTML = `<span class="good">History ZIP downloaded.</span> Includes candles by pair/day, signals, memory, weights, config (no secrets).`;
+    setTimeout(()=>URL.revokeObjectURL(a.href), 5000);
+    msg.innerHTML = `<span class="good">History ZIP downloaded.</span> Includes ALL saved OHLC candles by pair/day, signals, memory, weights, config (no secrets).`;
   }catch(e){
     msg.innerHTML = `<span class="bad">Could not download history ZIP:</span> ${String(e.message||e)}`;
   }finally{ btn.disabled = false; }
