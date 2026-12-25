@@ -34,7 +34,7 @@ from .schedule import PairSchedule
 
 SIGNAL_FIELDS = ("decision_ts", "trade_start", "trade_end", "pair", "direction",
                  "strategy", "score", "oos_win_rate", "open", "close", "result")
-MIN_SIGNAL_GAP = 240  # 4 minutes; only when a good signal is detected
+MIN_SIGNAL_GAP = 180  # 3 minutes minimum; forced window up to 4 minutes
 REBUILD_EVERY = 300  # 5 minutes (continuous adaptive refresh)
 
 
@@ -577,7 +577,39 @@ class PrecisionSignalEngine:
                 if reasons >= 3 and ml >= 0.48 and final > 0.02:
                     fallback.append((final, pair, direction, strat, d))
             if not fallback:
-                return None  # no safe setup: skip (better than bad trade)
+                # forced signal window: pick best available learned candidate
+                for pair, default in self.strategies.items():
+                    if not self.schedule.is_open(pair, decision_ts):
+                        continue
+                    hist = self.store.history(pair)
+                    if len(hist) < 5 or hist[-1].ts > target_start - 60:
+                        continue
+                    strat = self.strategy_for(pair, decision_ts)
+                    d = strat.direction(BarArrays(hist), len(hist) - 1)
+                    if d == 0:
+                        d = 1 if hist[-1].close >= hist[-1].open else -1
+                    direction = "UP" if d > 0 else "DOWN"
+                    loss_key = f"{pair}|{direction}|{strat.spec}|{hb}"
+                    pdir, pconf, pn = self.patterns.score(pair, hist, n=5)
+                    t5 = self._trend_5m(hist)
+                    ml = 0.5
+                    try:
+                        ml = float(self.weights.predict(features_at(hist, len(hist) - 1, d, strat.oos_expectancy), pair))
+                    except Exception:
+                        pass
+                    rank = strat.score + 0.1 * self.time_memory.pair_edge(pair) + (ml-0.5)*0.2
+                    if t5 == d: rank += 0.03
+                    if t5 == -d: rank -= 0.03
+                    if pn >= 8 and pdir == d: rank += min(0.08, pconf)
+                    if pn >= 8 and pdir == -d: rank -= 0.08
+                    lesson = (self.time_memory.data.get("loss_lessons", {}) or {}).get(loss_key)
+                    if isinstance(lesson, dict):
+                        lw=int(lesson.get('losses',0)); ww=int(lesson.get('wins',0))
+                        if lw>ww: rank -= min(0.2,0.04*(lw-ww))
+                    ctx_map[pair] = {"t5": t5, "pdir": pdir, "pn": pn, "ml": round(ml,4), "reasons": 1, "reversal": False, "proof": 1, "fallback": True, "loss_key": loss_key}
+                    fallback.append((rank, pair, direction, strat, d))
+            if not fallback:
+                return None
             fallback.sort(key=lambda x: x[0], reverse=True)
             candidates = [fallback[0]]
         candidates.sort(key=lambda x: x[0], reverse=True)

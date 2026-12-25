@@ -271,7 +271,7 @@ class RegressionTests(unittest.TestCase):
     def test_two_consecutive_results_keep_csv_clean_and_chart_candles(self):
         from core.live_engine import PrecisionSignalEngine, SIGNAL_FIELDS, MIN_SIGNAL_GAP
         from core.strategy import Strategy, save_strategies
-        self.assertEqual(MIN_SIGNAL_GAP, 240)
+        self.assertEqual(MIN_SIGNAL_GAP, 180)
         pair = "USDARS_otc"
         start = 1798000000
         bars = []
