@@ -104,6 +104,8 @@ def main():
     try:
         if publisher.load_learned():
             print("[boot] restored learned state from GitHub", flush=True)
+        if publisher.load_bundle():
+            print("[boot] restored full learning bundle from GitHub", flush=True)
     except Exception as e:
         print(f"[boot] learned-state restore skipped: {e}", flush=True)
     # Optional seed for a brand-new bot: drop the downloaded backup file into

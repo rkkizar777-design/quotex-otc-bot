@@ -187,12 +187,26 @@ class GitHubStatusPublisher:
         if not self.enabled:
             return False
         try:
+            # Contents API omits content for files >1MB; use Git blobs API as fallback.
+            content = ""
             url = f"{API}/repos/{self.repo}/contents/state/learned.json"
             r = requests.get(url, headers=self._headers(), params={"ref": self.branch}, timeout=15)
-            if r.status_code != 200:
-                return False
-            data = r.json()
-            content = base64.b64decode(data.get("content", "")).decode("utf-8")
+            if r.status_code == 200:
+                data = r.json()
+                if data.get("content"):
+                    content = base64.b64decode("".join(data["content"].split())).decode("utf-8")
+            if not content:
+                tr = requests.get(f"{API}/repos/{self.repo}/git/trees/{self.branch}",
+                                  headers=self._headers(), params={"recursive": "1"}, timeout=20)
+                tr.raise_for_status()
+                item = next((e for e in tr.json().get("tree", [])
+                             if e.get("path") == "state/learned.json" and e.get("type") == "blob"), None)
+                if not item:
+                    return False
+                blob = requests.get(f"{API}/repos/{self.repo}/git/blobs/{item['sha']}",
+                                    headers=self._headers(), timeout=60)
+                blob.raise_for_status()
+                content = base64.b64decode("".join(blob.json().get("content", "").split())).decode("utf-8")
             learned = json.loads(content)
             # restore weights
             w = learned.get("weights")
@@ -230,6 +244,30 @@ class GitHubStatusPublisher:
                             wri.writerow({k: row.get(k, "") for k in fields})
                     os.replace(tmp, sig)
             self.load_candles()
+            return True
+        except Exception:
+            return False
+
+    def load_bundle(self) -> bool:
+        """Restore full portable learning bundle (weights, memory, signals, candles) via Git blobs API."""
+        if not self.enabled:
+            return False
+        try:
+            tr = requests.get(f"{API}/repos/{self.repo}/git/trees/{self.branch}",
+                              headers=self._headers(), params={"recursive": "1"}, timeout=20)
+            tr.raise_for_status()
+            item = next((e for e in tr.json().get("tree", [])
+                         if e.get("path") == "state/learning_export.json" and e.get("type") == "blob"), None)
+            if not item:
+                return False
+            blob = requests.get(f"{API}/repos/{self.repo}/git/blobs/{item['sha']}",
+                                headers=self._headers(), timeout=90)
+            blob.raise_for_status()
+            bundle = json.loads(base64.b64decode("".join(blob.json().get("content", "").split())).decode("utf-8"))
+            if bundle.get("format") != "candlemind-learning-v1":
+                return False
+            from tools.learning_export import restore_bundle
+            restore_bundle(self.root, bundle=bundle)
             return True
         except Exception:
             return False
