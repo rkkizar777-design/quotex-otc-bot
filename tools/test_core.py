@@ -438,6 +438,31 @@ class RegressionTests(unittest.TestCase):
         self.assertGreater(tm.data["coverage"]["pair_time_slots"], 0)
         self.assertTrue(tm.data.get("pair_slot_proofs"))
 
+    def test_strategy_change_log_visible_in_state_and_engine_log(self):
+        """Every pair strategy change records when/why and appears in /api/state."""
+        from core.live_engine import PrecisionSignalEngine
+        cfg = self.tmp
+        os.makedirs(os.path.join(cfg, "config"), exist_ok=True)
+        eng = PrecisionSignalEngine(cfg)
+        why = "walk-forward OOS score 0.310 vs old 0.210; OOS win 62.5%, 40 signals, 300 bars"
+        changed = eng.log_strategy_change("USDCOP_otc", "mom_1", "mom_5",
+                                          kind="evolution", slot="all", why=why)
+        self.assertTrue(changed)
+        self.assertFalse(eng.log_strategy_change("USDCOP_otc", "mom_5", "mom_5",
+                                                 kind="evolution", why=why))
+        status = eng._status_dict()
+        logs = status["strategy_changes"]
+        self.assertEqual(len(logs), 1)
+        entry = logs[0]
+        self.assertEqual(entry["pair"], "USDCOP_otc")
+        self.assertEqual(entry["kind"], "evolution")
+        self.assertEqual(entry["old"], "mom_1")
+        self.assertEqual(entry["new"], "mom_5")
+        self.assertEqual(entry["why"], why)
+        self.assertGreater(entry["ts"], 0)
+        self.assertTrue(any(r.get("kind") == "strategy_change" and r.get("new") == "mom_5"
+                            for r in status["engine_log"]))
+
     def test_repeat_loss_timing_block(self):
         from core.live_engine import PrecisionSignalEngine
         e = object.__new__(PrecisionSignalEngine)

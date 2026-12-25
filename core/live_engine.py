@@ -79,6 +79,7 @@ class PrecisionSignalEngine:
 
         # Time-aware memory + proof ledger, and continuous adaptive weights
         self.time_memory = TimeMemory(root, self.payout)
+        self.time_memory.on_strategy_change = self._on_strategy_change
         self.time_memory.rebuild(self.store, self.strategies, optimize=True)
         self.patterns = PatternMemory(root)
         self.schedule = PairSchedule(root)
@@ -113,6 +114,21 @@ class PrecisionSignalEngine:
                 self.engine_log = self.engine_log[-1200:]
         except Exception:
             pass
+
+    def _on_strategy_change(self, entry: dict):
+        row = dict(entry)
+        row["change_kind"] = row.pop("kind", "")
+        self._log_engine('strategy_change', **row)
+
+    def log_strategy_change(self, pair: str, old, new, *, kind: str = "evolution",
+                            slot: str = "all", why: str = "", detail: dict | None = None):
+        """Log a base-strategy evolution with when/why for the dashboard."""
+        changed = self.time_memory.record_strategy_change(
+            pair, old, new, kind=kind, slot=slot, why=why, detail=detail)
+        if changed and not callable(self.time_memory.on_strategy_change):
+            self._log_engine('strategy_change', pair=pair, kind=kind, slot=slot,
+                             old=str(getattr(old, 'spec', old)), new=str(getattr(new, 'spec', new)), why=why)
+        return changed
 
     def _status_dict(self) -> dict:
         resolved = [r for r in self.rows if r.get("result") in ("WIN", "LOSS")]
@@ -163,6 +179,7 @@ class PrecisionSignalEngine:
             "patterns": {"pairs": len(getattr(self, "patterns", None).data) if getattr(self, "patterns", None) else 0,
                          "total": sum(len(v) for v in (self.patterns.data.values() if getattr(self, "patterns", None) else []))},
             "mistakes": self._mistakes_summary(),
+            "strategy_changes": list(reversed((self.time_memory.data.get("strategy_changes") or [])[-200:])),
             "pair_schedule": pair_schedule,
             "supabase_status": (self.sync.status if self.sync else "disabled (local only)"),
             "supabase_rows_written": (self.sync.rows_written if self.sync else 0),

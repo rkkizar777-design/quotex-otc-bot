@@ -221,6 +221,16 @@ def main():
                 best = top[0]
                 old = engine.strategies.get(pair)
                 if old is None or best.score >= old.score - 0.01:
+                    if old is not None and old.spec != best.spec:
+                        engine.log_strategy_change(
+                            pair, old.spec, best.spec, kind="evolution", slot="all",
+                            why=(f"walk-forward OOS score {best.score:.3f} vs old {old.score:.3f}; "
+                                 f"OOS win {best.oos_win_rate*100:.1f}%, {best.oos_signals} signals, {len(hist)} bars"),
+                            detail={"old_score": round(old.score, 4),
+                                    "new_score": round(best.score, 4),
+                                    "oos_win_rate": round(best.oos_win_rate, 4),
+                                    "oos_signals": best.oos_signals, "bars": len(hist)},
+                        )
                     engine.strategies[pair] = best
                 # persist full strategy set plus top alternatives for per-time-slot adaptation
                 cfg_path = os.path.join(ROOT, "config", "strategies.json")

@@ -15,6 +15,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
+import time
 from typing import Dict, List, Sequence
 
 from .candles import Candle, CandleStore
@@ -43,7 +44,9 @@ class TimeMemory:
         self.path = os.path.join(root, "memory", "time_memory.json")
         self.payout = payout
         self.data: dict = {"live_results": [], "pair_stats": {}, "slot_strategies": {}, "proofs": {},
-                           "coverage": {}, "best": {}, "worst": {}, "updated_at": 0}
+                           "coverage": {}, "best": {}, "worst": {}, "strategy_changes": [],
+                           "updated_at": 0}
+        self.on_strategy_change = None
         if os.path.exists(self.path):
             with open(self.path, encoding="utf-8") as f:
                 self.data.update(json.load(f))
@@ -166,6 +169,17 @@ class TimeMemory:
                         best = cand
                         best_stats = (oos_exp, oos_wr, oos_n + tr_n)
                 if best is not None:
+                    old_entry = (self.data.get("slot_strategies", {}).get(pair, {}) or {}).get(f"{wd}:{hb}")
+                    old_spec = (old_entry or {}).get("spec") or pair_strategies[pair].spec
+                    if best.spec != old_spec:
+                        self.record_strategy_change(
+                            pair, old_spec, best.spec, kind="time_slot", slot=f"{wd}:{hb}",
+                            why=(f"slot proof: OOS win {best_stats[1]*100:.1f}%, "
+                                 f"edge {best_stats[0]:+.3f}, {best_stats[2]} signals, {n_bars} bars"),
+                            detail={"oos_win_rate": round(best_stats[1], 4),
+                                    "expectancy": round(best_stats[0], 4),
+                                    "signals": best_stats[2], "bars": n_bars},
+                        )
                     d = best.to_dict()
                     d["oos_win_rate"] = round(best_stats[1], 4)
                     d["oos_expectancy"] = round(best_stats[0], 4)
@@ -200,6 +214,27 @@ class TimeMemory:
         self.data["coverage"] = coverage
         self.save()
         return self.data
+
+    def record_strategy_change(self, pair: str, old, new, *, kind: str, slot: str = "all",
+                               why: str = "", detail: dict | None = None) -> bool:
+        """Record when and why a pair's strategy changed (evolution or time slot)."""
+        old_spec = str(getattr(old, "spec", old) or "—")
+        new_spec = str(getattr(new, "spec", new) or "—")
+        if old_spec == new_spec:
+            return False
+        entry = {"ts": int(time.time()), "pair": pair, "kind": kind, "slot": slot,
+                 "old": old_spec, "new": new_spec, "why": why}
+        if detail:
+            entry.update(detail)
+        lst = list(self.data.get("strategy_changes") or [])
+        lst.append(entry)
+        self.data["strategy_changes"] = lst[-400:]
+        if callable(self.on_strategy_change):
+            try:
+                self.on_strategy_change(dict(entry))
+            except Exception:
+                pass
+        return True
 
     def strategy_for(self, pair: str, ts: int, defaults: Dict[str, Strategy]) -> Strategy:
         wd, hb, mo = slot_of(ts)

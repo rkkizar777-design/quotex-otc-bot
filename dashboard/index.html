@@ -120,6 +120,18 @@
     .stat-big{font-size:22px;font-weight:600;margin:6px 0}
     .loss-item{padding:12px 0;border-bottom:1px solid var(--line);font-size:13px;color:#d8e8f6;display:flex;justify-content:space-between;gap:16px}
     .loss-item:last-child{border-bottom:none;padding-bottom:0}
+    .change-row{border:1px solid var(--line);background:rgba(255,255,255,.02);border-radius:14px;padding:12px 14px;display:grid;grid-template-columns:150px 150px minmax(0,1fr);gap:10px 14px;align-items:start}
+    .change-row:hover{border-color:rgba(56,189,248,.25);background:rgba(56,189,248,.03)}
+    .change-main{grid-column:3;grid-row:1 / span 2;min-width:0}
+    .change-flow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;line-height:1.5}
+    .change-flow .old{color:var(--muted)}
+    .change-flow .new{color:#d9f6ff}
+    .change-why{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5}
+    .pill-sm.evo{color:#7dd3fc;border-color:rgba(56,189,248,.28);background:rgba(56,189,248,.08)}
+    .pill-sm.slot{color:#fde68a;border-color:rgba(251,191,36,.28);background:rgba(251,191,36,.08)}
+    .select-search{background:rgba(255,255,255,.03);border:1px solid var(--line);color:var(--text);padding:10px 12px;border-radius:10px;font:inherit;font-size:12px;outline:none}
+    .select-search:focus{border-color:rgba(56,189,248,.35)}
+    @media (max-width:800px){.change-row{grid-template-columns:1fr 1fr}.change-main{grid-column:1 / -1;grid-row:auto}}
     .drawer-backdrop{position:fixed;inset:0;background:rgba(2,6,12,.45);backdrop-filter:blur(4px);opacity:0;pointer-events:none;transition:opacity .3s ease;z-index:40}
     .drawer-backdrop.open{opacity:1;pointer-events:auto}
     .drawer{position:fixed;top:0;right:0;bottom:0;width:min(480px,92vw);background:#0a1019;border-left:1px solid var(--line);transform:translateX(100%);transition:transform .35s cubic-bezier(.2,.8,.2,1);z-index:50;padding:24px;overflow:auto}
@@ -230,6 +242,7 @@
         <button class="tab active" data-tab="pairs">Pairs</button>
         <button class="tab" data-tab="signals">Signals</button>
         <button class="tab" data-tab="brain">Brain & Losses</button>
+        <button class="tab" data-tab="changes">Strategy Log</button>
         <button class="tab" data-tab="raw">Raw Engine</button>
       </div>
       <div class="panel active" id="panel-pairs">
@@ -265,10 +278,23 @@
           <div id="lessonsList"></div>
         </div>
       </div>
+      <div class="panel" id="panel-changes">
+        <div class="toolbar" style="align-items:center">
+          <div>
+            <div class="small">Every pair strategy change — when it changed, old → new, and the exact reason from live learning.</div>
+            <div class="small mono" id="changeMeta" style="margin-top:6px;color:#7dd3fc">0 changes</div>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <input class="search mono" id="changeFilter" placeholder="Filter pair or strategy..." style="min-width:220px" />
+            <select class="select-search" id="changeKind"><option value="all">All kinds</option><option value="evolution">Base evolution</option><option value="time_slot">Time slot</option></select>
+          </div>
+        </div>
+        <div class="list" id="changesList"></div>
+      </div>
       <div class="panel" id="panel-raw">
         <div class="toolbar" style="align-items:center">
           <div>
-            <div class="small">Raw engine calculation log (live). Every scan / score / skip / select / signal / result the bot makes.</div>
+            <div class="small">Raw engine calculation log (live). Every scan / score / skip / select / strategy_change / signal / result the bot makes.</div>
             <div class="small mono" id="logMeta" style="margin-top:6px;color:#7dd3fc">0 lines</div>
           </div>
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
@@ -305,11 +331,13 @@
     <div class="group"><p class="small mono" id="backupStats">Loading stats...</p></div>
   </aside>
 <script>
-const SNAPSHOT = {running:false,feed:"--",ticks:0,last_update:0,now:Math.floor(Date.now()/1000),signals_total:0,wins:0,losses:0,win_rate:0,candles_stored:0,learning:{updates:0},patterns:{pairs:0,total:0},memory:{coverage:{pair_time_slots:0,pair_time_slots_total:1596,coverage_pct:0.0},best:{hour_block:[]},worst:{hour_block:[]}},pending:null,pair_schedule:[],strategies:{},active_strategies:{},recent:[],mistakes:{unique_setups:0,repeated_losing_setups:0,top_causes:[],timing_lessons:[]},engine_log:[]};
+const SNAPSHOT = {running:false,feed:"--",ticks:0,last_update:0,now:Math.floor(Date.now()/1000),signals_total:0,wins:0,losses:0,win_rate:0,candles_stored:0,learning:{updates:0},patterns:{pairs:0,total:0},memory:{coverage:{pair_time_slots:0,pair_time_slots_total:1596,coverage_pct:0.0},best:{hour_block:[]},worst:{hour_block:[]}},pending:null,pair_schedule:[],strategies:{},active_strategies:{},recent:[],mistakes:{unique_setups:0,repeated_losing_setups:0,top_causes:[],timing_lessons:[]},strategy_changes:[],engine_log:[]};
 const $=(id)=>document.getElementById(id);
 const fmtNum=(n)=>Number(n||0).toLocaleString('en-US');
 const fmtPct=(n)=>(Number(n||0)*100).toFixed(1)+'%';
 const fmtTime=(ts)=>{ if(!ts) return '--:--:--'; const d=new Date((Number(ts)+3600)*1000); if(isNaN(d.getTime())) return '--:--:--'; return d.toISOString().slice(11,19); };
+const fmtDateTime=(ts)=>{ if(!ts) return '--'; const d=new Date((Number(ts)+3600)*1000); if(isNaN(d.getTime())) return '--'; return d.toISOString().slice(5,10).replace('-','/')+' '+d.toISOString().slice(11,19); };
+const esc=(s)=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 function nextOpenSec(windows, now){
   if(!windows||!windows.length) return 0;
@@ -360,9 +388,11 @@ function applyState(s){ state=s||state; lastFetchAt=Date.now(); serverNowBase=Nu
   const sigSig = JSON.stringify([(state.recent||[]).slice(0,20),Array.from(expanded).sort()]);
   const sigBrain = JSON.stringify([state.mistakes,state.memory]);
   const sigRaw = JSON.stringify([ (state.engine_log||[]).length, (state.engine_log||[]).slice(-1)[0], $('logFilter')?$('logFilter').value:'', $('logAuto')?$('logAuto').checked:true ]);
+  const sigChanges = JSON.stringify([ state.strategy_changes||[], $('changeFilter')?$('changeFilter').value:'', $('changeKind')?$('changeKind').value:'all' ]);
   if(sigPairs!==window.__sigPairs){ window.__sigPairs=sigPairs; renderPairs(); }
   if(sigSig!==window.__sigSig){ window.__sigSig=sigSig; renderSignals(); }
   if(sigBrain!==window.__sigBrain){ window.__sigBrain=sigBrain; renderBrain(); }
+  if(sigChanges!==window.__sigChanges){ window.__sigChanges=sigChanges; renderChanges(); }
   if(sigRaw!==window.__sigRaw){ window.__sigRaw=sigRaw; renderRaw(); }
   setText('backupStats', `State: ${total} signals • ${fmtNum(state.candles_stored||0)} candles • ${fmtNum((state.learning&&state.learning.updates)||0)} learning updates • ${fmtNum(patTotal)} patterns.`);
 }
@@ -435,6 +465,14 @@ function renderBrain(){ const m=state.mistakes||{}; setText('trackedSetups', fmt
   const lessons=(m.timing_lessons||[]).slice().reverse().slice(0,8);
   setHTML('lessonsList', lessons.map(l=>{ const win=String(l.result||'').toUpperCase()==='WIN'; return `<div class="loss-item"><div><span class="mono">${pairLabel(l.pair)}</span> <span class="small">${String(l.direction||'')}</span> <span class="small">· ${String(l.hour_block||'')}</span><div class="small" style="margin-top:4px">${String(l.cause||'').replace(/_/g,' ')} ${l.strategy? ' · '+niceStrategy(l.strategy):''}</div></div><div class="pill-sm ${win?'win':'loss'}">${win?'WIN':'LOSS'}</div></div>`; }).join('') || `<div class="small" style="padding:8px 0">No timing lessons yet.</div>`);
 }
+function slotLabel(s){ const m=String(s||'').match(/^(\d):(\d)$/); if(!m) return 'Base strategy'; const wd=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][Number(m[1])]||m[1]; const h=Number(m[2])*4; return `${wd} ${String(h).padStart(2,'0')}:00-${String(h+4).padStart(2,'0')}:00 UTC+1`; }
+function renderChanges(){ const all=(state.strategy_changes||[]).slice().reverse(); const q=($('changeFilter')&&$('changeFilter').value||'').trim().toLowerCase(); const kind=($('changeKind')&&$('changeKind').value)||'all';
+  const rows=all.filter(c=>kind==='all'||String(c.kind||'')===kind).filter(c=>!q||[c.pair,c.old,c.new,c.why,c.slot,c.kind].join(' ').toLowerCase().includes(q));
+  const meta=$('changeMeta'); if(meta) meta.textContent=`${rows.length} shown / ${all.length} changes • UTC+1 • updated live`;
+  setHTML('changesList', rows.map(c=>{ const isEvo=String(c.kind||'')==='evolution';
+    return `<div class="change-row"><div class="mono small">${esc(fmtDateTime(c.ts))}</div><div><div class="pair-name mono" style="font-size:13px">${esc(pairLabel(c.pair))}<span>-OTCq</span></div><div style="margin-top:6px"><span class="pill-sm ${isEvo?'evo':'slot'}">${isEvo?'Base evolution':'Time slot'}</span></div></div><div class="change-main"><div class="change-flow"><span class="old mono">${esc(niceStrategy(c.old))}</span><span style="color:var(--cyan)">→</span><span class="new mono">${esc(niceStrategy(c.new))}</span></div><div class="change-why"><span class="mono" style="color:#cfe3f5">${esc(slotLabel(c.slot))}</span> · ${esc(c.why||'Live learning update')}</div></div></div>`;
+  }).join('') || `<div class="small" style="padding:18px">No strategy changes yet. The log fills as live learning evolves each pair.</div>`);
+}
 function renderRaw(){ const all=(state.engine_log||[]); const q=(($('logFilter')&&$('logFilter').value)||'').trim().toLowerCase();
   let rows=all.slice(-600).map(e=>{ const t=fmtTime(e.ts); const parts=Object.entries(e).filter(([k])=>!['ts','kind'].includes(k)).map(([k,v])=>`${k}=${typeof v==='object'?JSON.stringify(v):v}`); return `[${t}] ${String(e.kind||'').toUpperCase()} ${parts.join(' ')}`; });
   if(q) rows=rows.filter(l=>l.toLowerCase().includes(q));
@@ -449,6 +487,8 @@ document.querySelectorAll('.tab').forEach(btn=>{ btn.addEventListener('click', (
 $('pairSearch').addEventListener('input', renderPairs); $('openOnly').addEventListener('change', renderPairs);
 const lf=$('logFilter'); if(lf) lf.addEventListener('input', renderRaw);
 const la=$('logAuto'); if(la) la.addEventListener('change', renderRaw);
+const cf=$('changeFilter'); if(cf) cf.addEventListener('input', renderChanges);
+const ck=$('changeKind'); if(ck) ck.addEventListener('change', renderChanges);
 const openDrawer=()=>{ $('drawerBackdrop').classList.add('open'); $('drawer').classList.add('open'); }; const closeDrawer=()=>{ $('drawerBackdrop').classList.remove('open'); $('drawer').classList.remove('open'); };
 $('openBackup').onclick=openDrawer; $('closeDrawer').onclick=closeDrawer; $('drawerBackdrop').onclick=closeDrawer;
 async function downloadBackup(){ const msg=$('backupMsg'); msg.textContent='Preparing learning backup...'; try{ const r=await fetch('/api/export?t='+Date.now(),{cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status); const blob=await r.blob(); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='candlemind-learning-backup.json'; document.body.appendChild(a); a.click(); a.remove(); msg.textContent='Backup downloaded.'; }catch(e){ msg.textContent='Backup failed: '+(e.message||e); } }

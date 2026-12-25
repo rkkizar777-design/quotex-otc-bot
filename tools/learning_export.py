@@ -134,6 +134,7 @@ def _digest(bundle: dict) -> dict:
         "learning_updates": int(w.get("updates", 0)),
         "pairs_learned": len(bundle.get("weights", {}).get("pairs_seen", [])),
         "time_slots_learned": sum(len(v) for v in (tm.get("slot_strategies") or {}).values()),
+        "strategy_changes": len(tm.get("strategy_changes") or []),
         "pattern_fingerprints": sum(len(v) for v in pats.values()),
         "lesson_setups": len(lessons),
         "timing_blocks": sum(1 for v in (tm.get("live_timing_memory") or {}).values()
@@ -444,6 +445,17 @@ def restore_bundle(root: str = ROOT, bundle: dict | None = None,
             lr.append(r)
             seen_lr.add(k)
     merged["live_results"] = lr[-5000:]
+    seen_sc = {(int(r.get("ts", 0)), r.get("pair"), r.get("kind"), r.get("slot"), r.get("new"))
+               for r in (loc_tm.get("strategy_changes") or []) if isinstance(r, dict)}
+    sc = list(loc_tm.get("strategy_changes") or [])
+    for r in (imp_tm.get("strategy_changes") or []):
+        if not isinstance(r, dict):
+            continue
+        k = (int(r.get("ts", 0)), r.get("pair"), r.get("kind"), r.get("slot"), r.get("new"))
+        if k not in seen_sc:
+            sc.append(r)
+            seen_sc.add(k)
+    merged["strategy_changes"] = sorted(sc, key=lambda x: int(x.get("ts", 0)))[-400:]
     for key in ("proofs", "best", "worst", "coverage", "pair_slot_proofs"):
         if not merged.get(key) and imp_tm.get(key):
             merged[key] = imp_tm[key]
