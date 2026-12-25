@@ -235,31 +235,64 @@ class GitHubStatusPublisher:
             return False
 
     def publish_candles(self, per_pair: int = 600) -> bool:
-        """Publish a compact gzipped snapshot of recent closed candles per pair."""
+        """Publish candle history: compact snapshot + full per-pair yearly archive."""
         if not self.enabled:
             return False
-        from core.candles import CandleStore, safe_name
+        from core.candles import CandleStore
         store = CandleStore(os.path.join(self.root, "data", "candles"))
         snap = {}
-        for pair in sorted(self.strategies if hasattr(self, "strategies") else []):
+        for pair in store.pairs():
             rows = [[int(c.ts), c.open, c.high, c.low, c.close]
                     for c in store.history(pair)[-per_pair:]]
             if rows:
                 snap[pair] = rows
         if not snap:
-            snap = {p: [[int(c.ts), c.open, c.high, c.low, c.close]
-                        for c in store.history(p)[-per_pair:]]
-                    for p in store.pairs()}
-        snap = {k: v for k, v in snap.items() if v}
-        if not snap:
             return False
         raw = json.dumps(snap, separators=(",", ":")).encode("utf-8")
         content = base64.b64encode(gzip.compress(raw, compresslevel=6)).decode("ascii")
-        return self._put_file("state/candles.json.gz", content.encode("ascii"),
-                              "bot candle snapshot")
+        ok = self._put_file("state/candles.json.gz", content.encode("ascii"), "bot candle snapshot")
+        try:
+            self.publish_candles_full(store)
+        except Exception as e:
+            self.last_error = type(e).__name__
+        return ok
+
+    def publish_candles_full(self, store=None) -> int:
+        """Publish ALL candles per pair, chunked by year, for long-term history."""
+        if not self.enabled:
+            return 0
+        if store is None:
+            from core.candles import CandleStore
+            store = CandleStore(os.path.join(self.root, "data", "candles"))
+        published = 0
+        manifest = {}
+        for pair in store.pairs():
+            by_year = {}
+            for c in store.history(pair):
+                year = str(dt.datetime.fromtimestamp(int(c.ts), tz=dt.timezone.utc).year)
+                by_year.setdefault(year, []).append([int(c.ts), float(c.open), float(c.high), float(c.low), float(c.close)])
+            for year, rows in by_year.items():
+                rows = sorted(rows, key=lambda r: int(r[0]))
+                dedup = []
+                seen = set()
+                for r in rows:
+                    ts = int(r[0])
+                    if ts in seen:
+                        continue
+                    seen.add(ts)
+                    dedup.append([ts, r[1], r[2], r[3], r[4]])
+                payload = gzip.compress(json.dumps({"pair": pair, "year": year, "rows": dedup}, separators=(",", ":")).encode("utf-8"))
+                b64 = base64.b64encode(payload).decode("ascii")
+                path = f"state/candles/{pair}/{year}.json.gz"
+                if self._put_file(path, b64.encode("ascii"), f"candles {pair} {year}"):
+                    published += 1
+                manifest.setdefault(pair, {})[year] = {"rows": len(dedup), "path": path}
+        if manifest:
+            self._put_file("state/candles/index.json", json.dumps(manifest, separators=(",", ":")).encode("utf-8"), "candles index")
+        return published
 
     def load_candles(self) -> bool:
-        """Restore compact candle snapshot on fresh ephemeral boots (no data loss)."""
+        """Restore candle history on fresh ephemeral boots (compact + full archive)."""
         if not self.enabled:
             return False
         try:
@@ -306,9 +339,82 @@ class GitHubStatusPublisher:
                         w.writerow(rows[ts])
                 os.replace(tmp, p)
                 written += 1
-            return written > 0
+            # also load full per-pair yearly archive (all history)
+            try:
+                full = self.load_candles_full()
+                return written > 0 or full > 0
+            except Exception:
+                return written > 0
         except Exception:
-            return False
+            try:
+                return self.load_candles_full() > 0
+            except Exception:
+                return False
+
+    def load_candles_full(self) -> int:
+        """Restore full per-pair yearly candle archives from GitHub."""
+        if not self.enabled:
+            return 0
+        from core.candles import FIELDS, safe_name
+        import csv
+        url = f"{API}/repos/{self.repo}/contents/state/candles/index.json"
+        r = requests.get(url, headers=self._headers(), params={"ref": self.branch}, timeout=20)
+        if r.status_code != 200:
+            return 0
+        idx = json.loads(base64.b64decode(r.json().get("content", "")).decode("utf-8"))
+        root = os.path.join(self.root, "data", "candles")
+        os.makedirs(root, exist_ok=True)
+        written = 0
+        for pair, years in (idx or {}).items():
+            if not isinstance(years, dict):
+                continue
+            by_day = {}
+            for year, meta in years.items():
+                path = (meta or {}).get("path") or f"state/candles/{pair}/{year}.json.gz"
+                fr = requests.get(f"{API}/repos/{self.repo}/contents/{path}", headers=self._headers(), params={"ref": self.branch}, timeout=30)
+                if fr.status_code != 200:
+                    continue
+                raw = base64.b64decode(fr.json().get("content", ""))
+                if not raw.startswith(b"\x1f\x8b"):
+                    raw = base64.b64decode(raw)
+                obj = json.loads(gzip.decompress(raw).decode("utf-8"))
+                rows = obj.get("rows") or []
+                for row in rows:
+                    try:
+                        ts, o, h, l, c = int(row[0]), float(row[1]), float(row[2]), float(row[3]), float(row[4])
+                        if min(o, h, l, c) <= 0 or h < max(o, c) or l > min(o, c) or l > h:
+                            continue
+                        day = dt.datetime.fromtimestamp(ts, tz=dt.timezone.utc).strftime("%Y-%m-%d")
+                        by_day.setdefault(day, {})[ts] = [pair, ts, o, h, l, c, 60]
+                    except Exception:
+                        continue
+            for day, rows in by_day.items():
+                d = os.path.join(root, safe_name(pair))
+                os.makedirs(d, exist_ok=True)
+                p = os.path.join(d, f"{day}.csv")
+                existing = {}
+                if os.path.exists(p):
+                    try:
+                        with open(p, newline="", encoding="utf-8") as f:
+                            for row in csv.DictReader(f):
+                                try:
+                                    ts = int(row["ts"])
+                                    existing[ts] = [row.get("pair",pair), ts, float(row["open"]), float(row["high"]), float(row["low"]), float(row["close"]), int(row.get("expiry") or 60)]
+                                except Exception:
+                                    pass
+                    except Exception:
+                        pass
+                merged = dict(existing)
+                merged.update(rows)
+                tmp = p + ".tmp"
+                with open(tmp, "w", newline="", encoding="utf-8") as f:
+                    w = csv.writer(f)
+                    w.writerow(FIELDS)
+                    for ts in sorted(merged):
+                        w.writerow(merged[ts])
+                os.replace(tmp, p)
+                written += 1
+        return written
 
     def publish_learning_bundle(self, candles_per_pair: int = 600) -> bool:
         """Publish one complete portable learning backup to GitHub (secret-free)."""
