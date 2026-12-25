@@ -153,10 +153,11 @@ class TimeMemory:
                     dirs = signal_dirs(cand, arrs)
                     tr_exp, tr_wr, tr_n = _score_rule(dirs, labels, 2, mid, p)
                     oos_exp, oos_wr, oos_n = _score_rule(dirs, labels, mid, n, p)
-                    # Both halves must beat the 85% payout breakeven (~54.05%)
+                    # Both halves must beat payout breakeven (~54.05% at 85%) + margin
+                    be = 1.0 / (1.0 + p)
                     if tr_n < 4 or oos_n < 4 or tr_exp <= 0 or oos_exp <= 0:
                         continue
-                    if tr_wr <= p + 0.02 or oos_wr <= p + 0.02:
+                    if tr_wr <= be + 0.02 or oos_wr <= be + 0.02:
                         continue
                     complexity = 0.003 * (1 + bool(cand.secondary) + bool(cand.filt))
                     sc = 0.5 * (tr_exp + oos_exp) * (oos_n / (oos_n + 15.0)) - complexity

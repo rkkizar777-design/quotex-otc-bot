@@ -19,24 +19,34 @@ export default {
       return Response.json({ ok: true, service: "otc-bot", ts: Date.now() }, { headers: CORS });
     }
     if (url.pathname === "/api/state") {
-      const source = env.STATE_URL;
-      if (!source) {
-        return Response.json({ running: false, error: "STATE_URL not configured" }, { status: 503, headers: CORS });
+      const sources = [
+        env.BACKEND_URL ? env.BACKEND_URL.replace(/\/$/, "") + "/api/state" : "",
+        env.STATE_URL || "",
+      ].filter(Boolean);
+      if (!sources.length) {
+        return Response.json({ running: false, error: "STATE_URL/BACKEND_URL not configured" }, { status: 503, headers: CORS });
       }
-      try {
-        const bust = (source.includes("?") ? "&" : "?") + "t=" + Date.now();
-        const r = await fetch(source + bust, {
-          headers: { "user-agent": "otc-bot-worker", "cache-control": "no-cache", "pragma": "no-cache" },
-          cf: { cacheTtl: 0, cacheEverything: false },
-        });
-        const body = await r.text();
-        return new Response(body, {
-          status: r.status,
-          headers: { ...CORS, "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
-        });
-      } catch (e) {
-        return Response.json({ running: false, error: String(e) }, { status: 502, headers: CORS });
+      let lastErr = "state unavailable";
+      for (const source of sources) {
+        try {
+          const bust = (source.includes("?") ? "&" : "?") + "t=" + Date.now();
+          const r = await fetch(source + bust, {
+            headers: { "user-agent": "otc-bot-worker", "cache-control": "no-cache", "pragma": "no-cache" },
+            cf: { cacheTtl: 0, cacheEverything: false },
+          });
+          const body = await r.text();
+          if (r.ok) {
+            return new Response(body, {
+              status: 200,
+              headers: { ...CORS, "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+            });
+          }
+          lastErr = `HTTP ${r.status}`;
+        } catch (e) {
+          lastErr = String(e);
+        }
       }
+      return Response.json({ running: false, error: lastErr }, { status: 502, headers: CORS });
     }
     if (url.pathname === "/api/export" && request.method === "GET") {
       // Prefer the freshest live backup from the Render backend; fall back to the

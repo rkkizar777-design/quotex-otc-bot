@@ -3,518 +3,429 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>CandleMind Dashboard</title>
+  <title>CandleMind</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
-    :root{--bg:#0b1020;--card:#121a2f;--card2:#18213a;--text:#eef3ff;--muted:#9fb0d0;--good:#4ade80;--bad:#fb7185;--warn:#fbbf24;--line:#243252;--accent:#60a5fa}
-    *{box-sizing:border-box} body{margin:0;font-family:Inter,Segoe UI,Arial,sans-serif;background:linear-gradient(180deg,#0b1020,#0e1630);color:var(--text)}
-    .wrap{max-width:1280px;margin:0 auto;padding:20px}
-    h1{margin:0 0 6px;font-size:28px} .sub{color:var(--muted);margin-bottom:18px;line-height:1.5}
-    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:14px}
-    .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
-    .big{font-size:28px;font-weight:700;margin-top:6px}
-    .label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
-    .good{color:var(--good)} .bad{color:var(--bad)} .warn{color:var(--warn)} .muted{color:var(--muted)}
-    .section{margin-top:16px} .section h2{font-size:18px;margin:0 0 10px}
-    .two{display:grid;grid-template-columns:1.2fr .8fr;gap:14px}
-    @media (max-width:900px){.two{grid-template-columns:1fr}}
-    table{width:100%;border-collapse:collapse;font-size:13px} th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-    th{color:var(--muted);font-weight:600}
-    .pill{display:inline-block;padding:4px 10px;border-radius:999px;background:#1b2745;color:#dbe7ff;font-size:12px;margin-right:6px}
-    .explain{line-height:1.7;color:#dbe7ff;font-size:14px}
-    .small{font-size:12px;color:var(--muted);line-height:1.6}
-    .list{margin:0;padding-left:18px;line-height:1.8;color:#dbe7ff}
-    .signal-box{font-size:15px;line-height:1.8}
-    .kpi{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
-    .brain-wrap{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
-    .brain-orb{width:90px;height:90px;border-radius:50%;background:radial-gradient(circle at 30% 30%,#93c5fd,#1d4ed8 45%,#0b1020 70%);position:relative;box-shadow:0 0 0 0 rgba(96,165,250,.7);animation:pulse 1.8s infinite;flex:0 0 auto}
-    .brain-core{position:absolute;inset:22px;border-radius:50%;background:rgba(255,255,255,.18);backdrop-filter:blur(2px)}
-    .brain-orb.thinking{animation:pulse .8s infinite;background:radial-gradient(circle at 30% 30%,#fde68a,#f59e0b 45%,#0b1020 70%)}
-    .brain-orb.signal{animation:pulse .5s infinite;background:radial-gradient(circle at 30% 30%,#86efac,#22c55e 45%,#0b1020 70%)}
-    @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(96,165,250,.7)}70%{box-shadow:0 0 0 18px rgba(96,165,250,0)}100%{box-shadow:0 0 0 0 rgba(96,165,250,0)}}
-    .brain-log{flex:1;min-width:260px;line-height:1.8;color:#dbe7ff}
-    .brain-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:14px}
-    .step{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px}
-    .step .slabel{font-size:11px;color:var(--muted);text-transform:uppercase}
-    .step .sval{margin-top:6px;font-size:13px;line-height:1.6}
-    .btn{display:inline-block;padding:10px 16px;border:0;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;margin-right:8px;margin-top:8px;background:#2563eb;color:#fff}
-    .btn.alt{background:#334155}
-    .btn:disabled{opacity:.55;cursor:wait}
+    :root{
+      --bg:#05070c; --bg2:#0a0f18; --glass:rgba(255,255,255,.04); --glass2:rgba(255,255,255,.07);
+      --line:rgba(255,255,255,.08); --line2:rgba(56,189,248,.22);
+      --text:#eef6ff; --muted:#8ea3b8; --cyan:#38bdf8; --emerald:#10b981; --red:#fb7185; --amber:#fbbf24;
+      --shadow:0 10px 40px rgba(0,0,0,.35);
+      --radius:18px;
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,sans-serif}
+    body{overflow-x:hidden}
+    .mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,monospace;font-variant-numeric:tabular-nums}
+    .ambient{position:fixed;inset:-20%;z-index:0;pointer-events:none;filter:blur(40px) saturate(120%);opacity:.55;
+      background:
+        radial-gradient(ellipse 35% 28% at 20% 25%, rgba(56,189,248,.22), transparent 70%),
+        radial-gradient(ellipse 28% 24% at 75% 30%, rgba(16,185,129,.16), transparent 72%),
+        radial-gradient(ellipse 30% 30% at 55% 75%, rgba(56,189,248,.10), transparent 75%);
+      transform:translate3d(0,0,0); animation:drift 18s ease-in-out infinite alternate;
+    }
+    @keyframes drift{0%{transform:translate3d(-2%, -1%,0) scale(1)}50%{transform:translate3d(2%,2%,0) scale(1.04)}100%{transform:translate3d(-1%,3%,0) scale(1.02)}}
+    @media (prefers-reduced-motion: reduce){.ambient,.stagger,.ring-progress,.pulse-dot{animation:none!important;transition:none!important}.ambient{display:none!important}}
+    .wrap{position:relative;z-index:1;max-width:1280px;margin:0 auto;padding:20px 18px 40px}
+    .glass{background:linear-gradient(180deg, rgba(18,22,30,.96), rgba(10,14,20,.96));border:1px solid var(--line);box-shadow:var(--shadow)}
+    .topbar{position:sticky;top:10px;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 16px;border-radius:16px;margin-bottom:18px}
+    .brand{display:flex;align-items:center;gap:12px}
+    .logo{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(135deg,rgba(56,189,248,.25),rgba(16,185,129,.18));border:1px solid rgba(56,189,248,.25);color:var(--cyan);font-weight:700}
+    .brand h1{font-size:15px;margin:0;font-weight:600;letter-spacing:.2px}
+    .brand .sub{font-size:12px;color:var(--muted)}
+    .status-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+    .pill{display:inline-flex;align-items:center;gap:8px;padding:7px 10px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.03);font-size:12px;color:var(--muted)}
+    .pill strong{color:var(--text);font-weight:600}
+    .pulse-dot{width:8px;height:8px;border-radius:50%;background:var(--emerald);box-shadow:0 0 0 0 rgba(16,185,129,.7);animation:pulse 1.8s infinite}
+    .pulse-dot.warn{background:var(--amber);box-shadow:none}
+    @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(16,185,129,.7)}70%{box-shadow:0 0 0 8px rgba(16,185,129,0)}100%{box-shadow:0 0 0 0 rgba(16,185,129,0)}}
+    .btn{appearance:none;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--text);padding:9px 12px;border-radius:10px;font:inherit;font-size:12px;cursor:pointer;transition:all .25s cubic-bezier(.2,.8,.2,1)}
+    .btn:hover{border-color:rgba(56,189,248,.35);background:rgba(56,189,248,.08);transform:translateY(-1px)}
+    .btn.primary{background:rgba(56,189,248,.12);border-color:rgba(56,189,248,.28);color:#d9f6ff}
+    .btn.ghost{background:transparent}
+    .grid-kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:16px 0 18px}
+    .card{border-radius:var(--radius);padding:18px;position:relative;overflow:hidden}
+    .card::before{content:"";position:absolute;inset:0;background:linear-gradient(120deg,transparent 20%,rgba(255,255,255,.06) 50%,transparent 80%);transform:translateX(-140%);transition:transform .7s ease;pointer-events:none}
+    .card:hover::before{transform:translateX(140%)}
+    .label{font-size:12px;color:var(--muted);margin-bottom:10px;display:flex;justify-content:space-between;gap:10px}
+    .value{font-size:28px;font-weight:600;letter-spacing:-.5px}
+    .sub{margin-top:8px;font-size:12px;color:var(--muted);line-height:1.5}
+    .bar{height:6px;background:rgba(255,255,255,.07);border-radius:999px;margin-top:14px;position:relative;overflow:visible}
+    .bar > span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--emerald),#34d399);width:0%;transition:width .8s cubic-bezier(.2,.8,.2,1)}
+    .marker{position:absolute;top:-4px;width:2px;height:14px;background:var(--amber);border-radius:2px;left:54%}
+    .marker::after{content:"54% BE";position:absolute;top:-16px;left:-10px;font-size:9px;color:var(--amber);font-family:"JetBrains Mono",ui-monospace,monospace;white-space:nowrap}
+    .hero{display:grid;grid-template-columns:1.2fr .8fr;gap:16px;margin-bottom:18px}
+    .hero-main{padding:24px;display:grid;grid-template-columns:1fr auto auto;gap:22px;align-items:center;min-height:220px}
+    .hero-left{min-width:0}
+    .hero-conf{ text-align:right;min-width:140px }
+    .ring-wrap{width:160px;height:160px;position:relative;display:grid;place-items:center}
+    .ring-wrap svg{transform:rotate(-90deg)}
+    .ring-bg{stroke:rgba(255,255,255,.07)}
+    .ring-progress{stroke:url(#rg);stroke-linecap:round;transition:stroke-dashoffset 1s linear;filter:drop-shadow(0 0 8px rgba(56,189,248,.35))}
+    .ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+    .ring-time{font-size:28px;font-weight:600}
+    .ring-label{font-size:11px;color:var(--muted);letter-spacing:.4px;text-transform:uppercase}
+    .signal-kicker{font-size:12px;color:var(--cyan);margin-bottom:8px;letter-spacing:.3px}
+    .pair{font-size:42px;font-weight:700;letter-spacing:-1px;line-height:1}
+    .pair .q{color:var(--muted);font-weight:500}
+    .dir{display:inline-flex;align-items:center;gap:8px;margin-top:14px;padding:8px 12px;border-radius:10px;font-size:13px;font-weight:600}
+    .dir.up{color:#86efac;background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.2)}
+    .dir.down{color:#fda4af;background:rgba(251,113,133,.1);border:1px solid rgba(251,113,133,.2)}
+    .meta{margin-top:16px;display:flex;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:12px}
+    .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+    .chip{padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.04);border:1px solid var(--line);font-size:11px;color:#cfe3f5}
+    .hero-side{padding:22px;display:flex;flex-direction:column;justify-content:space-between}
+    .side-title{font-size:13px;color:var(--muted);margin-bottom:10px}
+    .why-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+    .why-list li{display:flex;gap:10px;font-size:13px;color:#d8e8f6;line-height:1.45}
+    .step{width:20px;height:20px;border-radius:6px;background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.2);color:var(--cyan);display:grid;place-items:center;font-size:10px;flex:0 0 20px;font-family:"JetBrains Mono",ui-monospace,monospace}
+    .muted{color:var(--muted)}
+    .tabs{display:flex;gap:8px;margin:4px 0 14px;flex-wrap:wrap}
+    .tab{padding:10px 14px;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--muted);font:inherit;font-size:13px;cursor:pointer;transition:all .2s ease}
+    .tab:hover{color:var(--text);background:rgba(255,255,255,.03)}
+    .tab.active{color:var(--text);background:rgba(56,189,248,.09);border-color:rgba(56,189,248,.2)}
+    .panel{display:none;animation:fade .35s ease}
+    .panel.active{display:block}
+    @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+    .toolbar{display:flex;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+    .search{background:rgba(255,255,255,.03);border:1px solid var(--line);color:var(--text);padding:11px 12px;border-radius:10px;min-width:240px;font:inherit;font-size:13px;outline:none}
+    .search:focus{border-color:rgba(56,189,248,.35)}
+    .toggle{display:inline-flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);cursor:pointer}
+    .toggle input{accent-color:var(--cyan)}
+    .list{display:flex;flex-direction:column;gap:8px}
+    .row{border:1px solid var(--line);background:rgba(255,255,255,.02);border-radius:14px;padding:14px 14px;transition:all .25s ease}
+    .row:hover{border-color:rgba(255,255,255,.14);background:rgba(255,255,255,.035)}
+    .row-main{display:grid;grid-template-columns:minmax(150px,1.1fr) minmax(90px,.6fr) minmax(0,1.8fr) 84px 24px;gap:12px;align-items:center;cursor:pointer}
+    .row-main > div{min-width:0}
+    .strat-cell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .strat-cell .pill-sm{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:middle}
+    .pair-name{font-size:14px;font-weight:600;white-space:nowrap}
+    .pair-name span{color:var(--muted);font-weight:500}
+    .dot{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:8px;vertical-align:middle}
+    .dot.open{background:var(--emerald);box-shadow:0 0 10px rgba(16,185,129,.5)}
+    .dot.closed{background:#64748b}
+    .small{font-size:12px;color:var(--muted)}
+    .pill-sm{display:inline-flex;padding:5px 8px;border-radius:8px;font-size:11px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:#cfe3f5}
+    .pill-sm.win{color:#86efac;border-color:rgba(16,185,129,.25);background:rgba(16,185,129,.08)}
+    .pill-sm.loss{color:#fda4af;border-color:rgba(251,113,133,.25);background:rgba(251,113,133,.08)}
+    .expand{max-height:0;overflow:hidden;transition:max-height .35s cubic-bezier(.2,.8,.2,1),opacity .3s ease;opacity:0}
+    .row.open .expand{max-height:180px;opacity:1}
+    .expand-inner{padding-top:14px;margin-top:14px;border-top:1px solid var(--line);display:flex;gap:18px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+    .chev{color:var(--muted);transition:transform .25s ease}
+    .row.open .chev{transform:rotate(180deg)}
+    .signal-row{display:grid;grid-template-columns:150px 1.1fr .8fr .7fr 1.4fr auto;gap:12px;align-items:center;cursor:pointer}
+    .brain-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .stat-big{font-size:22px;font-weight:600;margin:6px 0}
+    .loss-item{padding:12px 0;border-bottom:1px solid var(--line);font-size:13px;color:#d8e8f6;display:flex;justify-content:space-between;gap:16px}
+    .loss-item:last-child{border-bottom:none;padding-bottom:0}
+    .drawer-backdrop{position:fixed;inset:0;background:rgba(2,6,12,.45);backdrop-filter:blur(4px);opacity:0;pointer-events:none;transition:opacity .3s ease;z-index:40}
+    .drawer-backdrop.open{opacity:1;pointer-events:auto}
+    .drawer{position:fixed;top:0;right:0;bottom:0;width:min(480px,92vw);background:#0a1019;border-left:1px solid var(--line);transform:translateX(100%);transition:transform .35s cubic-bezier(.2,.8,.2,1);z-index:50;padding:24px;overflow:auto}
+    .drawer.open{transform:translateX(0)}
+    .drawer h3{margin:0 0 6px;font-size:18px}
+    .drawer p{color:var(--muted);font-size:13px;line-height:1.6}
+    .drawer .group{margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}
+    .field{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+    .field label{font-size:12px;color:var(--muted)}
+    .file{font-size:12px;color:var(--muted)}
+    .msg{margin-top:10px;font-size:12px;color:var(--muted);min-height:18px}
+    .stagger{opacity:0;transform:translateY(10px);animation:enter .7s cubic-bezier(.2,.8,.2,1) forwards}
+    @keyframes enter{to{opacity:1;transform:none}}
+    @media (max-width:1100px){.hero{grid-template-columns:1fr}.grid-kpi{grid-template-columns:repeat(2,1fr)}.hero-main{grid-template-columns:1fr;justify-items:start}.ring-wrap{width:140px;height:140px}}
+    @media (max-width:800px){.row-main,.signal-row{grid-template-columns:1fr 1fr;gap:8px}.hide-m{display:none}.brain-grid{grid-template-columns:1fr}.topbar{align-items:flex-start;flex-direction:column}.status-row{justify-content:flex-start}}
+    @media (max-width:520px){.grid-kpi{grid-template-columns:1fr}.pair{font-size:34px}.wrap{padding:14px 12px 28px}}
   </style>
 </head>
 <body>
-<div class="wrap">
-  <h1>CandleMind Live Dashboard</h1>
-  <div class="sub">This page explains what the bot is doing in simple words. The bot only sends signals (it does <b>not</b> place trades). It checks live 1-minute candles, waits for a good setup, then gives a signal 30 seconds before the next candle starts.</div>
-
-  <div class="grid">
-    <div class="card"><div class="label">Bot status</div><div class="big" id="status">Loading...</div><div class="small" id="statusNote"></div></div>
-    <div class="card"><div class="label">Live price updates</div><div class="big" id="ticks">0</div><div class="small">How many live price changes the bot received.</div></div>
-    <div class="card"><div class="label">Candles saved</div><div class="big" id="candles">0</div><div class="small">Closed 1-minute candles the bot has in memory/history.</div></div>
-    <div class="card"><div class="label">Total signals</div><div class="big" id="totalSignals">0</div><div class="small" id="wl"></div></div>
-    <div class="card"><div class="label">Win rate</div><div class="big" id="winrate">0%</div><div class="small" id="breakeven"></div></div>
-    <div class="card"><div class="label">Learning updates</div><div class="big" id="learnUpdates">0</div><div class="small">How many times the bot learned from closed candles.</div></div>
+  <div class="ambient"></div>
+  <div class="wrap">
+    <header class="topbar glass stagger" style="animation-delay:.02s">
+      <div class="brand">
+        <div class="logo">C</div>
+        <div>
+          <h1>CandleMind <span class="sub">/ OTC 1m</span></h1>
+          <div class="sub mono" id="clockTop">UTC --:--:--</div>
+        </div>
+      </div>
+      <div class="status-row">
+        <div class="pill"><span class="pulse-dot" id="runDot"></span><strong id="runText">RUNNING</strong></div>
+        <div class="pill">Feed <strong class="mono" id="feedName">xcharts_live</strong></div>
+        <div class="pill" id="tickPill">Live ticks <strong class="mono" id="tickCount">0</strong></div>
+        <button class="btn" id="openBackup">Backup / Restore</button>
+      </div>
+    </header>
+    <section class="hero">
+      <div class="hero-main glass card stagger" style="animation-delay:.08s">
+        <div class="hero-left">
+          <div class="signal-kicker">ACTIVE SIGNAL</div>
+          <div class="pair"><span id="heroPair">USDCOP</span><span class="q">-OTCq</span></div>
+          <div class="dir up" id="heroDir"><span id="heroDirArrow">↑</span> <span id="heroDirText">CALL / UP</span></div>
+          <div class="meta">
+            <span class="mono" id="heroWindow">--:--:-- → --:--:-- UTC</span>
+            <span id="heroStatus">Scanning for next setup...</span>
+          </div>
+          <div class="chips" id="heroChips"></div>
+        </div>
+        <div class="hero-conf">
+          <div class="small">OOS confidence</div>
+          <div class="value mono" style="font-size:24px;margin-top:6px" id="heroConf">--</div>
+          <div class="sub" id="heroReason">Live engine score</div>
+        </div>
+        <div class="ring-wrap">
+          <svg width="160" height="160" viewBox="0 0 160 160" aria-hidden="true">
+            <defs><linearGradient id="rg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#10b981"/></linearGradient></defs>
+            <circle class="ring-bg" cx="80" cy="80" r="72" fill="none" stroke-width="8"/>
+            <circle class="ring-progress" id="ringProgress" cx="80" cy="80" r="72" fill="none" stroke-width="8" stroke-dasharray="452.39" stroke-dashoffset="452.39"/>
+          </svg>
+          <div class="ring-center">
+            <div class="ring-time mono" id="countdown">--:--</div>
+            <div class="ring-label" id="ringLabel">to result</div>
+          </div>
+        </div>
+      </div>
+      <div class="hero-side glass card stagger" style="animation-delay:.14s">
+        <div>
+          <details id="whyDetails">
+            <summary class="side-title" style="cursor:pointer;user-select:none;list-style:none;display:flex;align-items:center;gap:8px"><span style="color:var(--cyan);font-size:11px">▸</span> Why this signal (brain pipeline)</summary>
+            <ul class="why-list" style="margin-top:12px">
+              <li><span class="step">1</span><span>Scan open OTC pairs on 1m closed candles only (no lookahead).</span></li>
+              <li><span class="step">2</span><span>Compute strategy direction + 5m trend + 5-candle fingerprint memory.</span></li>
+              <li><span class="step">3</span><span>Score with ML probability, OOS edge, pair/time memory, regime quality.</span></li>
+              <li><span class="step">4</span><span>Penalize recent loss setups/causes; pick best safe candidate.</span></li>
+              <li><span class="step">5</span><span>Send at T-30s, resolve at T+60 from real close vs open.</span></li>
+              <li><span class="step">6</span><span>Learn from result and update weights, patterns, and lessons.</span></li>
+            </ul>
+          </details>
+        </div>
+        <div class="sub mono" id="lastUpdate" style="margin-top:14px">Last update: --</div>
+      </div>
+    </section>
+    <section class="grid-kpi">
+      <div class="glass card stagger" style="animation-delay:.18s">
+        <div class="label"><span>Win rate</span><span class="mono" id="wlText">7W / 3L</span></div>
+        <div class="value mono" id="winRate">70.0%</div>
+        <div class="bar"><span id="winBar" style="width:70%"></span><div class="marker"></div></div>
+        <div class="sub">Breakeven marker at 54.0% (85% payout).</div>
+      </div>
+      <div class="glass card stagger" style="animation-delay:.22s">
+        <div class="label"><span>Saved candles</span><span class="mono">OHLC</span></div>
+        <div class="value mono" id="candlesCount">4,045</div>
+        <div class="sub">Closed 1m candles stored and used for learning.</div>
+      </div>
+      <div class="glass card stagger" style="animation-delay:.26s">
+        <div class="label"><span>Learning updates</span><span class="mono" id="patternsCount">9,790 patterns</span></div>
+        <div class="value mono" id="learnCount">846,079</div>
+        <div class="sub">Adaptive model updates from real outcomes.</div>
+      </div>
+      <div class="glass card stagger" style="animation-delay:.30s">
+        <div class="label"><span>Time memory</span><span class="mono">slots</span></div>
+        <div class="value mono" id="slotsCount">0 / 1,596</div>
+        <div class="sub" id="slotsSub">Unpopulated UTC slots (pair × hour). Fills as live history grows.</div>
+      </div>
+    </section>
+    <section class="glass card stagger" style="animation-delay:.34s">
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="pairs">Pairs</button>
+        <button class="tab" data-tab="signals">Signals</button>
+        <button class="tab" data-tab="brain">Brain & Losses</button>
+        <button class="tab" data-tab="raw">Raw Engine</button>
+      </div>
+      <div class="panel active" id="panel-pairs">
+        <div class="toolbar">
+          <input class="search mono" id="pairSearch" placeholder="Search pair (e.g. EURUSD)" />
+          <label class="toggle"><input type="checkbox" id="openOnly" /> Open only</label>
+        </div>
+        <div class="list" id="pairsList"></div>
+      </div>
+      <div class="panel" id="panel-signals">
+        <div class="toolbar"><div class="small">Last 20 resolved signals. Click a row for details.</div></div>
+        <div class="list" id="signalsList"></div>
+      </div>
+      <div class="panel" id="panel-brain">
+        <div class="brain-grid">
+          <div class="card" style="background:rgba(255,255,255,.02);box-shadow:none">
+            <div class="label"><span>Best / worst UTC windows</span></div>
+            <div class="stat-big"><span style="color:var(--emerald)" id="bestWindow">20:00–24:00</span> <span class="muted" style="font-size:14px">best</span></div>
+            <div class="stat-big" style="margin-top:0"><span style="color:#fda4af" id="worstWindow">00:00–04:00</span> <span class="muted" style="font-size:14px">watch</span></div>
+            <div class="sub" id="brainWindowText">Based on learned time memory and live outcomes.</div>
+          </div>
+          <div class="card" style="background:rgba(255,255,255,.02);box-shadow:none">
+            <div class="label"><span>Loss learning</span></div>
+            <div style="display:flex;gap:24px;flex-wrap:wrap">
+              <div><div class="stat-big mono" id="trackedSetups">78</div><div class="small">tracked setups</div></div>
+              <div><div class="stat-big mono" id="blockedSetups" style="color:#fda4af">5</div><div class="small">repeated-loss setups</div></div>
+            </div>
+            <div class="sub" id="lossCauseText">Top causes: normal market noise, against 5m trend, weak reversal.</div>
+          </div>
+        </div>
+        <div style="margin-top:14px" class="card">
+          <div class="label"><span>Recent timing lessons</span></div>
+          <div id="lessonsList"></div>
+        </div>
+      </div>
+      <div class="panel" id="panel-raw">
+        <div class="toolbar" style="align-items:center">
+          <div>
+            <div class="small">Raw engine calculation log (live). Every scan / score / skip / select / signal / result the bot makes.</div>
+            <div class="small mono" id="logMeta" style="margin-top:6px;color:#7dd3fc">0 lines</div>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <input class="search mono" id="logFilter" placeholder="Filter (pair, calc, skip, result...)" style="min-width:260px" />
+            <label class="toggle"><input type="checkbox" id="logAuto" checked /> Auto-scroll</label>
+          </div>
+        </div>
+        <pre id="engineLog" style="background:#03070d;color:#9ef7b8;padding:16px;border-radius:12px;min-height:72vh;max-height:78vh;overflow:auto;font-size:12px;line-height:1.6;white-space:pre-wrap;margin:0;border:1px solid var(--line);box-shadow:inset 0 0 0 1px rgba(56,189,248,.06)">Waiting for engine log...</pre>
+      </div>
+    </section>
   </div>
-
-  <div class="two">
-    <div class="card">
-      <h2 style="margin-top:0">What is happening right now</h2>
-      <div class="explain" id="nowText">Loading...</div>
-      <div class="kpi" id="kpis"></div>
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="drawer" id="drawer">
+    <div style="display:flex;justify-content:space-between;gap:12px;align-items:start">
+      <div><h3>Backup / Restore</h3><p>Keep CandleMind's learned brain safe. No passwords, tokens, or API keys included.</p></div>
+      <button class="btn ghost" id="closeDrawer">Close</button>
     </div>
-    <div class="card">
-      <h2 style="margin-top:0">Next / current signal</h2>
-      <div class="signal-box" id="pendingBox">No active signal right now.</div>
-      <div class="small" id="countdown" style="margin-top:10px"></div>
+    <div class="group">
+      <div class="field"><label>Portable brain backup (JSON)</label><button class="btn primary" id="btnExport">Download learning backup (JSON)</button></div>
+      <div class="field"><label>Full history archive (ZIP)</label><button class="btn" id="btnExportHistory">Download ALL candles/history (ZIP)</button></div>
+      <div class="msg" id="backupMsg"></div>
     </div>
-  </div>
-
-  <div class="section card">
-    <h2 style="margin-top:0">Live bot brain (what it is doing now)</h2>
-    <div class="brain-wrap">
-      <div class="brain-orb" id="brainOrb"><div class="brain-core"></div></div>
-      <div class="brain-log" id="brainLog">Loading live brain...</div>
+    <div class="group">
+      <div class="field"><label>Restore backup (merge-safe)</label>
+        <input type="file" id="fileImport" accept=".json,application/json" style="position:absolute;left:-9999px;opacity:0;width:1px;height:1px" />
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <button class="btn" id="btnChooseFile" type="button">Choose backup file</button>
+          <span class="small mono" id="fileName">No file selected</span>
+        </div>
+        <button class="btn" id="btnRestore">Restore selected backup</button>
+      </div>
+      <p class="small">Restore merges into current learning. It does not delete newer knowledge.</p>
     </div>
-    <div class="brain-steps" id="brainSteps"></div>
-  </div>
-
-  <div class="section two">
-    <div class="card">
-      <h2 style="margin-top:0">Last finished signal (easy view)</h2>
-      <div class="signal-box" id="lastSignal">No finished signal yet.</div>
-    </div>
-    <div class="card">
-      <h2 style="margin-top:0">How the bot thinks (simple)</h2>
-      <ul class="list" id="howItThinks">
-        <li>It watches 1-minute candles for selected pairs.</li>
-        <li>It only uses candles that are already closed (no cheating / no future data).</li>
-        <li>It looks for a good setup (strategy + time/day memory + candle pattern memory).</li>
-        <li>If setup is weak, it waits. No random signals.</li>
-        <li>When a signal is sent, it waits for the real candle result (WIN/LOSS).</li>
-      </ul>
-    </div>
-  </div>
-
-  <div class="section card">
-    <h2 style="margin-top:0">Best and worst pairs (live results)</h2>
-    <div class="small" style="margin-bottom:8px">This shows which pairs are doing good or bad from real bot signals.</div>
-    <table>
-      <thead><tr><th>Pair</th><th>Wins</th><th>Losses</th><th>Total</th><th>Win rate</th><th>Simple note</th></tr></thead>
-      <tbody id="pairsTable"><tr><td colspan="6" class="muted">Waiting for data...</td></tr></tbody>
-    </table>
-  </div>
-
-  <div class="section two">
-    <div class="card">
-      <h2 style="margin-top:0">What it learned (good/bad times)</h2>
-      <div class="small" style="margin-bottom:8px">The bot remembers times/days/months where results were better or worse.</div>
-      <div id="memoryBox" class="explain">Waiting for memory...</div>
-    </div>
-    <div class="card">
-      <h2 style="margin-top:0">Patterns and mistakes (simple)</h2>
-      <div id="patternsBox" class="explain">Waiting for pattern data...</div>
-    </div>
-  </div>
-
-  <div class="section card">
-    <h2 style="margin-top:0">Live engine calculations (raw)</h2>
-    <div class="small" style="margin-bottom:8px">Real decision log: every pair checked, scores/reasons/ML, selected signal, and result. Raw format.</div>
-    <pre id="engineLog" style="background:#050a14;color:#9ef7b8;padding:12px;border-radius:8px;max-height:420px;overflow:auto;font-size:12px;line-height:1.45;white-space:pre-wrap;margin:0">Waiting for engine log...</pre>
-  </div>
-
-  <div class="section card">
-    <h2 style="margin-top:0">Recent signals/results (last 20)</h2>
-    <table>
-      <thead><tr><th>Time (UTC)</th><th>Pair</th><th>Direction</th><th>Result</th><th>Why it was chosen (simple)</th></tr></thead>
-      <tbody id="recentTable"><tr><td colspan="5" class="muted">No results yet.</td></tr></tbody>
-    </table>
-  </div>
-
-  <div class="section card">
-    <h2 style="margin-top:0">Pairs open/closed now (UTC+1 schedule)</h2>
-    <div class="small" style="margin-bottom:8px">Green = open now (bot can use). Red = closed now (bot will not send signals for it).</div>
-    <table>
-      <thead><tr><th>Pair</th><th>Status now</th><th>What this means</th></tr></thead>
-      <tbody id="scheduleTable"><tr><td colspan="3" class="muted">Loading...</td></tr></tbody>
-    </table>
-  </div>
-
-  <div class="section card">
-    <h2 style="margin-top:0">Pairs and strategies (what bot uses)</h2>
-    <div class="small" style="margin-bottom:8px">Each pair has its own chosen strategy. The bot can change this when it learns better.</div>
-    <table>
-      <thead><tr><th>Pair</th><th>Strategy used</th><th>Old test win rate</th><th>Simple meaning</th></tr></thead>
-      <tbody id="strategyTable"><tr><td colspan="4" class="muted">Loading...</td></tr></tbody>
-    </table>
-  </div>
-
-  <div class="section card">
-    <h2 style="margin-top:0">⬇️ Save everything CandleMind learned (portable backup)</h2>
-    <div class="explain">One downloadable file holds the whole brain: every pair's best and alternative strategies, all candle-pattern fingerprints, the adaptive weights, best/worst times and days, every learned pair/time slot, all loss lessons, every real signal/win/loss, and the saved closed-candle history. <b>No passwords, tokens, or API keys are inside.</b></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="btn" id="btnExport" type="button">Download learning backup (JSON)</button>
-      <button class="btn" id="btnExportHistory" type="button" style="background:#14532d">Download ALL candles/history (ZIP)</button>
-      <button class="btn alt" id="btnRestore" type="button">Restore backup file</button>
-      <input type="file" id="fileImport" accept=".json,application/json" style="display:none" />
-    </div>
-    <div class="small" id="backupStats" style="margin-top:8px"></div>
-    <div class="small" id="backupMsg" style="margin-top:6px"></div>
-    <div class="small" style="margin-top:8px">To seed a brand-new bot: put the downloaded file at <code>state/import.json</code> in the new bot's folder before starting it — it will absorb all learning on boot. Or press "Restore backup file" above (merge-safe: it never deletes newer knowledge). To train your own trading AI, give it this same JSON file — it includes a readable <code>summary</code> plus all raw learned data.</div>
-  </div>
-
-  <div class="small" style="margin-top:14px">Last update: <span id="lastUpdate">-</span> • This dashboard refreshes automatically every 2 seconds.</div>
-</div>
+    <div class="group"><p class="small mono" id="backupStats">Loading stats...</p></div>
+  </aside>
 <script>
-function fmtTime(ts){ if(!ts) return '-'; const d=new Date(Number(ts)*1000); return d.toISOString().replace('T',' ').replace('.000Z',' UTC'); }
-function pct(x){ return (Number(x||0)*100).toFixed(1)+'%'; }
-function pairName(p){ return (p||'').replace('_otc','-OTCq'); }
-function humanStrategy(spec){
-  if(!spec) return 'No strategy';
-  return spec
-    .replaceAll('_',' ')
-    .replaceAll('ema','EMA (trend)')
-    .replaceAll('sma','SMA (trend)')
-    .replaceAll('rsi','RSI (strength)')
-    .replaceAll('macd','MACD (momentum)')
-    .replaceAll('bb','Bollinger (price band)')
-    .replaceAll('stoch','Stochastic (momentum)')
-    .replaceAll('atrbrk','ATR breakout (strong move)')
-    .replaceAll('mom','Momentum')
-    .replaceAll('engulf','Engulfing candle')
-    .replaceAll('hammer','Hammer candle')
-    .replaceAll('inside','Inside candle')
-    .replaceAll('streak','Candle streak')
-    .replaceAll('range','Range position')
-    .replaceAll('slope','Slope (direction)');
+const SNAPSHOT = {running:false,feed:"--",ticks:0,last_update:0,now:Math.floor(Date.now()/1000),signals_total:0,wins:0,losses:0,win_rate:0,candles_stored:0,learning:{updates:0},patterns:{pairs:0,total:0},memory:{coverage:{pair_time_slots:0,pair_time_slots_total:1596,coverage_pct:0.0},best:{hour_block:[]},worst:{hour_block:[]}},pending:null,pair_schedule:[],strategies:{},active_strategies:{},recent:[],mistakes:{unique_setups:0,repeated_losing_setups:0,top_causes:[],timing_lessons:[]},engine_log:[]};
+const $=(id)=>document.getElementById(id);
+const fmtNum=(n)=>Number(n||0).toLocaleString('en-US');
+const fmtPct=(n)=>(Number(n||0)*100).toFixed(1)+'%';
+const fmtTime=(ts)=>{ if(!ts) return '--:--:--'; const d=new Date(Number(ts)*1000); if(isNaN(d.getTime())) return '--:--:--'; return d.toISOString().slice(11,19); };
+const pairLabel=(p)=>String(p||'').replace(/_otc$/i,'').toUpperCase();
+const niceStrategy=(s)=>String(s||'').replace(/_/g,' ').replace(/emacross/g,'EMA').replace(/macd/g,'MACD').replace(/rsi/g,'RSI').replace(/\bbb\b/g,'BB').replace(/sma/g,'SMA').replace(/atrbrk/g,'ATR').replace(/stoch/g,'Stoch').replace(/\bmom\b/g,'Momentum').replace(/ IF /g,' · ').replace(/ AND /g,' + ');
+let state=SNAPSHOT, expanded=new Set(), pollTimer=null, lastFetchAt=0, serverNowBase=0, localBase=Date.now();
+function nowSec(){ if(serverNowBase>0) return Math.floor(serverNowBase + (Date.now()-localBase)/1000); return Math.floor(Date.now()/1000); }
+function setText(id,v){const el=$(id); if(el && el.textContent!==String(v)) el.textContent=String(v);}
+function setHTML(id,v){const el=$(id); if(el && el.innerHTML!==v) el.innerHTML=v;}
+function applyState(s){ state=s||state; lastFetchAt=Date.now(); serverNowBase=Number(state.now||0); localBase=Date.now();
+  const now=nowSec();
+  setText('clockTop','UTC '+new Date(now*1000).toISOString().slice(11,19));
+  const fresh=Math.max(0, Math.floor(Date.now()/1000)-Number(state.last_update||0));
+  const running=!!state.running && fresh < 180;
+  setText('runText', running?'RUNNING':'STALE'); $('runDot').classList.toggle('warn', !running);
+  setText('feedName', state.feed||'--'); setText('tickCount', fmtNum(state.ticks||0));
+  const noTicks=Number(state.ticks||0)===0; $('tickPill').style.borderColor=noTicks?'rgba(251,191,36,.35)':'var(--line)'; $('tickPill').style.color=noTicks?'#fde68a':'var(--muted)';
+  setText('lastUpdate','Last update: '+(state.last_update?fresh+'s ago':'--'));
+  const total=Number(state.signals_total||0), wins=Number(state.wins||0), losses=Number(state.losses||0); const wr=total>0?wins/total:Number(state.win_rate||0);
+  setText('wlText', `${wins}W / ${losses}L`); setText('winRate',(wr*100).toFixed(1)+'%'); $('winBar').style.width=Math.max(0,Math.min(100,wr*100))+'%';
+  setText('candlesCount', fmtNum(state.candles_stored||0)); setText('learnCount', fmtNum((state.learning&&state.learning.updates)||0));
+  const patTotal = (state.patterns&&(state.patterns.total||state.patterns.pairs))||0;
+  setText('patternsCount', fmtNum(patTotal)+' patterns');
+  const cov=(state.memory&&state.memory.coverage)||{}; const covPct=Number(cov.coverage_pct||0); setText('slotsCount', `${fmtNum(cov.pair_time_slots||0)} / ${fmtNum(cov.pair_time_slots_total||1596)}`); setText('slotsSub', covPct<=0 ? 'Unpopulated UTC slots (pair × hour). Fills as live history grows.' : `Coverage ${covPct.toFixed(2)}% of UTC slots populated.`);
+  renderHero(now);
+  const sigPairs = JSON.stringify([state.pair_schedule,state.strategies,state.active_strategies,$('pairSearch').value,$('openOnly').checked,Array.from(expanded).sort()]);
+  const sigSig = JSON.stringify([(state.recent||[]).slice(0,20),Array.from(expanded).sort()]);
+  const sigBrain = JSON.stringify([state.mistakes,state.memory]);
+  const sigRaw = JSON.stringify([ (state.engine_log||[]).length, (state.engine_log||[]).slice(-1)[0], $('logFilter')?$('logFilter').value:'', $('logAuto')?$('logAuto').checked:true ]);
+  if(sigPairs!==window.__sigPairs){ window.__sigPairs=sigPairs; renderPairs(); }
+  if(sigSig!==window.__sigSig){ window.__sigSig=sigSig; renderSignals(); }
+  if(sigBrain!==window.__sigBrain){ window.__sigBrain=sigBrain; renderBrain(); }
+  if(sigRaw!==window.__sigRaw){ window.__sigRaw=sigRaw; renderRaw(); }
+  setText('backupStats', `State: ${total} signals • ${fmtNum(state.candles_stored||0)} candles • ${fmtNum((state.learning&&state.learning.updates)||0)} learning updates • ${fmtNum(patTotal)} patterns.`);
 }
-function dirText(d){ return d==='UP' ? 'CALL / UP' : d==='DOWN' ? 'PUT / DOWN' : d; }
-function simpleResult(r){ if(r==='WIN') return '<span class="good">WIN</span>'; if(r==='LOSS') return '<span class="bad">LOSS</span>'; return '<span class="warn">WAITING</span>'; }
-
-async function downloadBackup(){
-  const btn = document.getElementById('btnExport');
-  const msg = document.getElementById('backupMsg');
-  btn.disabled = true;
-  msg.textContent = 'Preparing full learning backup (this can take a few seconds)...';
-  try{
-    const r = await fetch('/api/export?t='+Date.now(), {cache:'no-store'});
-    if(!r.ok) throw new Error('HTTP '+r.status);
-    const txt = await r.text();
-    const b = JSON.parse(txt);
-    const blob = new Blob([txt], {type:'application/json'});
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'candlemind-learning-' + String(b.created_at||'').slice(0,10) + '.json';
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(()=>URL.revokeObjectURL(url), 5000);
-    const sm = b.summary||{};
-    msg.innerHTML = `<span class="good">Backup downloaded.</span> Contains ${sm.pairs_learned||0} pairs, ${sm.learning_updates||0} learning updates, ${sm.pattern_fingerprints||0} patterns, ${sm.time_slots_learned||0} pair/time slots, ${sm.signals||0} real signals.`;
-  }catch(e){
-    msg.innerHTML = `<span class="bad">Could not download backup:</span> ${String(e.message||e)}`;
-  }finally{ btn.disabled = false; }
+function renderHero(now){
+  const p = state.pending || null;
+  const last = (!p && state.recent && state.recent[0]) ? state.recent[0] : null;
+  const show = p || last;
+  const pair = show ? pairLabel(show.pair) : 'NO SIGNAL';
+  setText('heroPair', pair||'NO SIGNAL');
+  const dirUp=String(show&&show.direction||'UP').toUpperCase()==='UP';
+  $('heroDir').className='dir '+(dirUp?'up':'down');
+  setText('heroDirArrow',dirUp?'↑':'↓');
+  setText('heroDirText',(dirUp?'CALL / UP':'PUT / DOWN'));
+  const ts=Number(show&&(show.trade_start||show.decision_ts)||0);
+  const te=Number(show&&show.trade_end||(ts?ts+60:0));
+  setText('heroWindow', ts?`${fmtTime(ts)} → ${fmtTime(te||ts+60)} UTC`:'--:--:-- → --:--:-- UTC');
+  if(p){ setText('heroStatus','Pending (waiting for real candle close)'); }
+  else if(last){ setText('heroStatus',`Last result: ${String(last.result||'').toUpperCase()||'--'}`); }
+  else { setText('heroStatus','Scanning for next setup...'); }
+  const kicker = document.querySelector('.signal-kicker'); if(kicker) kicker.textContent = p ? 'ACTIVE SIGNAL' : (last ? 'LAST SIGNAL' : 'SCANNING');
+  const chips=niceStrategy(show&&show.strategy||'').split(/·|\+/).map(s=>s.trim()).filter(Boolean).slice(0,4);
+  setHTML('heroChips',(chips.length?chips:[p?'Analyzing...':'No active setup']).map(c=>`<span class="chip mono">${c}</span>`).join(''));
+  const conf=show && (show.oos_win_rate!=null ? show.oos_win_rate : (state.strategies&&state.strategies[show.pair]&&state.strategies[show.pair].oos_win_rate));
+  setText('heroConf', conf!=null && conf!=='' ? (Number(conf)*100).toFixed(1)+'%' : '--');
+  setText('heroReason', p ? 'Live engine score (multi-reason)' : (last ? `Last: ${String(last.result||'').toUpperCase()||'--'} • ${niceStrategy(last.strategy||'').slice(0,42)}` : 'Bot is analyzing live pairs continuously.'));
+  updateCountdown(now);
 }
-
-async function restoreBackupFile(file){
-  const msg = document.getElementById('backupMsg');
-  msg.textContent = 'Restoring '+file.name+'...';
-  try{
-    const txt = await file.text();
-    const r = await fetch('/api/import', {method:'POST', headers:{'Content-Type':'application/json'}, body:txt});
-    const d = await r.json();
-    if(!r.ok || !d.ok) throw new Error(d.error || ('HTTP '+r.status));
-    const a = d.applied||{};
-    msg.innerHTML = `<span class="good">Restored safely.</span> New knowledge merged: ${a.time_slots||0} time slots, ${a.patterns||0} patterns, ${a.strategies||0} pair strategies, ${a.signals||0} signals, ${a.candles||0} candles, weights update ${a.weights||0}.`;
-    load();
-  }catch(e){
-    msg.innerHTML = `<span class="bad">Restore failed:</span> ${String(e.message||e)}`;
+function updateCountdown(nowSec){ const p=state.pending; const ring=$('ringProgress'); const circ=452.39; const label=$('ringLabel');
+  if(!p||!p.trade_end){
+    const last=(state.recent&&state.recent[0])||null;
+    setText('countdown', last ? 'DONE' : '--:--');
+    if(label) label.textContent = last ? 'settled' : 'idle';
+    ring.style.strokeDashoffset=circ; return;
   }
+  const end=Number(p.trade_end); const start=Number(p.trade_start||end-60); const left=Math.max(0,end-nowSec); const m=Math.floor(left/60), s=left%60;
+  setText('countdown', `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`);
+  if(label) label.textContent = left>0 ? 'to result' : 'settling';
+  const total=Math.max(1,end-start); const prog=Math.min(1,Math.max(0,(nowSec-start)/total)); ring.style.strokeDashoffset=String(circ*(1-prog)); }
+function renderPairs(){ const q=($('pairSearch').value||'').trim().toUpperCase(); const openOnly=$('openOnly').checked; const map={}; (state.pair_schedule||[]).forEach(p=>map[p.pair]=p);
+  const all=Object.keys(state.strategies||{}).length?Object.keys(state.strategies||{}):Object.keys(map);
+  const rows=all.map(pair=>{ const sch=map[pair]||{}; const st=(state.active_strategies&&state.active_strategies[pair])||(state.strategies&&state.strategies[pair])||{}; const signals=Number(st.oos_signals||0);
+    return {pair,open:!!sch.open,always:!!sch.always_open,windows:sch.windows||[],strategy:st.spec||'',wr:Number(st.oos_win_rate||0),signals,exp:Number(st.oos_expectancy||0)}; })
+  .filter(r=>!q||pairLabel(r.pair).includes(q)).filter(r=>!openOnly||r.open).sort((a,b)=>(b.open-a.open)||pairLabel(a.pair).localeCompare(pairLabel(b.pair)));
+  setHTML('pairsList', rows.map(r=>{ const key=r.pair; const isOpen=expanded.has(key); const stratTxt=niceStrategy(r.strategy)||'—';
+    const winTxt = r.windows && r.windows.length ? r.windows.map(w=>`${(w.days||[]).join('/')} ${w.start}-${w.end}`).join(' | ') : (r.always?'Always open':'No schedule');
+    return `<div class="row ${isOpen?'open':''}" data-pair="${key}"><div class="row-main"><div class="pair-name mono"><span class="dot ${r.open?'open':'closed'}"></span>${pairLabel(r.pair)}<span>-OTCq</span></div><div class="small">${r.open?'<span style="color:#86efac">Open</span>':'<span>Closed</span>'}</div><div class="hide-m strat-cell small mono" title="${stratTxt.replace(/"/g,'&quot;')}">${stratTxt}</div><div class="mono" style="text-align:right">${r.wr? (r.wr*100).toFixed(1)+'%':'--'}</div><div class="chev" style="text-align:right">▾</div></div><div class="expand"><div class="expand-inner"><div>Strategy: <span class="mono">${stratTxt}</span></div><div>OOS: <span class="mono">${r.wr? (r.wr*100).toFixed(1)+'%':'--'}</span> / <span class="mono">${r.signals||'--'}</span> signals</div><div>Status: <span class="mono">${r.open?'OPEN':'CLOSED'}</span></div><div>Schedule: <span class="mono">${winTxt}</span></div></div></div></div>`;
+  }).join('') || `<div class="small" style="padding:18px">No pairs match.</div>`);
+  document.querySelectorAll('#pairsList .row').forEach(el=>{ el.onclick=()=>{ const k=el.getAttribute('data-pair'); if(expanded.has(k)) expanded.delete(k); else expanded.add(k); renderPairs(); }; });
 }
-async function downloadHistoryZip(){
-  const msg = document.getElementById('backupMsg');
-  const btn = document.getElementById('btnExportHistory');
-  btn.disabled = true;
-  msg.textContent = 'Preparing full history ZIP (candles by pair/day, signals, memory, weights)...';
-  try{
-    const r = await fetch('/api/export_history?t='+Date.now(), {cache:'no-store'});
-    if(!r.ok) throw new Error('Server returned ' + r.status);
-    const blob = await r.blob();
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    const day = new Date().toISOString().slice(0,10);
-    a.download = 'candlemind-history-' + day + '.zip';
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(()=>URL.revokeObjectURL(a.href), 5000);
-    msg.innerHTML = `<span class="good">History ZIP downloaded.</span> Includes ALL saved OHLC candles by pair/day, signals, memory, weights, config (no secrets).`;
-  }catch(e){
-    msg.innerHTML = `<span class="bad">Could not download history ZIP:</span> ${String(e.message||e)}`;
-  }finally{ btn.disabled = false; }
+function renderSignals(){ const recent=(state.recent||[]).slice(0,20); setHTML('signalsList', recent.map((r,i)=>{ const key='s'+i+String(r.trade_start||''); const isOpen=expanded.has(key); const win=String(r.result||'').toUpperCase()==='WIN';
+  return `<div class="row ${isOpen?'open':''}" data-sig="${key}"><div class="signal-row"><div class="mono small">${fmtTime(r.trade_start)} UTC</div><div class="mono pair-name" style="font-size:13px">${pairLabel(r.pair)}<span>-OTCq</span></div><div class="small">${String(r.direction||'').toUpperCase()==='UP'?'CALL / UP':'PUT / DOWN'}</div><div><span class="pill-sm ${win?'win':'loss'}">${win?'WIN':'LOSS'}</span></div><div class="small hide-m mono">${niceStrategy(r.strategy).slice(0,42)}</div><div class="chev">▾</div></div><div class="expand"><div class="expand-inner"><div>Reason: <span class="mono">${niceStrategy(r.strategy)||'—'}</span></div><div>OOS: <span class="mono">${r.oos_win_rate!=null? (Number(r.oos_win_rate)*100).toFixed(1)+'%':'--'}</span></div><div>Score: <span class="mono">${r.score!=null?Number(r.score).toFixed(4):'--'}</span></div><div>Result: <span class="mono">${r.result||'--'}</span></div></div></div></div>`;
+}).join('') || `<div class="small" style="padding:18px">No signals yet.</div>`);
+  document.querySelectorAll('#signalsList .row').forEach(el=>{ el.onclick=()=>{ const k=el.getAttribute('data-sig'); if(expanded.has(k)) expanded.delete(k); else expanded.add(k); renderSignals(); }; });
 }
-
-document.getElementById('btnExport').addEventListener('click', downloadBackup);
-document.getElementById('btnExportHistory').addEventListener('click', downloadHistoryZip);
-document.getElementById('btnRestore').addEventListener('click', ()=>document.getElementById('fileImport').click());
-document.getElementById('fileImport').addEventListener('change', e=>{
-  const f = e.target.files && e.target.files[0];
-  if(f) restoreBackupFile(f);
-  e.target.value = '';
-});
-
-async function load(){
-  try{
-    const r = await fetch('/api/state?t='+Date.now(), {cache:'no-store'});
-    const s = await r.json();
-    const now = Number(s.now||Math.floor(Date.now()/1000));
-    const last = Number(s.last_update||0);
-    const fresh = now-last;
-    const running = !!s.running && fresh < 120;
-    document.getElementById('status').innerHTML = running ? '<span class="good">RUNNING</span>' : '<span class="bad">NOT FRESH</span>';
-    document.getElementById('statusNote').textContent = running ? 'The bot is active and updating.' : 'The bot is not updating right now.';
-    document.getElementById('ticks').textContent = s.ticks ?? 0;
-    document.getElementById('candles').textContent = s.candles_stored ?? 0;
-    document.getElementById('totalSignals').textContent = s.signals_total ?? 0;
-    document.getElementById('wl').textContent = `Wins: ${s.wins ?? 0} | Losses: ${s.losses ?? 0}`;
-    document.getElementById('winrate').textContent = pct(s.win_rate||0);
-    document.getElementById('breakeven').textContent = `Needs about ${pct(s.breakeven||0)} to break even (because payout is ${s.payout||85}%).`;
-    document.getElementById('learnUpdates').textContent = (s.learning && s.learning.updates) ?? 0;
-    document.getElementById('lastUpdate').textContent = fmtTime(last);
-    document.getElementById('backupStats').textContent = `Included in backup: ${(s.learning && s.learning.updates)||0} learning updates, ${(s.patterns && (s.patterns.total||s.patterns.saved))||0} candle patterns, ${(s.memory && s.memory.coverage && s.memory.coverage.pair_time_slots)||0} learned pair/time slots, ${s.signals_total||0} real signals, ${(s.pairs||[]).length} pairs, and saved candle history.`;
-
-    const pending = s.pending;
-    const recent = s.recent || [];
-    const lastDone = recent.find(x=>x.result==='WIN'||x.result==='LOSS');
-    const nextDecision = (Math.ceil((now+30)/60)*60)-30;
-    const nextTrade = nextDecision+30;
-    let nowText = '';
-    nowText += running ? 'The bot is running right now. ' : 'The bot is not fresh right now. ';
-    nowText += `It watches ${ (s.pairs||[]).length } pairs. `;
-    nowText += `It can send a signal only when it finds a good setup, and only 1 signal every ${Math.round((s.max_signal_gap_seconds||240)/60)} minutes. `;
-    nowText += `A signal is sent 30 seconds before the candle starts, then the result is checked after the 1-minute candle closes.`;
-    document.getElementById('nowText').textContent = nowText;
-
-    const kpis = [];
-    kpis.push(`<span class="pill">Pairs: ${(s.pairs||[]).length}</span>`);
-    kpis.push(`<span class="pill">Next decision: ${fmtTime(nextDecision)}</span>`);
-    kpis.push(`<span class="pill">Next trade start: ${fmtTime(nextTrade)}</span>`);
-    kpis.push(`<span class="pill">Feed: ${s.feed||'xcharts'}</span>`);
-    document.getElementById('kpis').innerHTML = kpis.join('');
-
-    if(pending){
-      document.getElementById('pendingBox').innerHTML = `
-        <div><b>Active signal (waiting for result):</b></div>
-        <div>Pair: <b>${pairName(pending.pair)}</b></div>
-        <div>Direction: <b>${dirText(pending.direction)}</b></div>
-        <div>Trade time: <b>${fmtTime(pending.trade_start)} → ${fmtTime(pending.trade_end)}</b></div>
-        <div>Why chosen: <span class="muted">${humanStrategy(pending.strategy)}</span></div>
-      `;
-      document.getElementById('countdown').textContent = `This signal is still running. Result will appear after the candle closes.`;
-    } else {
-      document.getElementById('pendingBox').innerHTML = `
-        <div><b>No active signal right now.</b></div>
-        <div>The bot is waiting for a good setup.</div>
-        <div class="small">It will not force a signal. It only sends when rules + time memory + pattern memory agree.</div>
-      `;
-      document.getElementById('countdown').textContent = `Next possible decision time: ${fmtTime(nextDecision)} (for candle starting ${fmtTime(nextTrade)}).`;
-    }
-
-    if(lastDone){
-      document.getElementById('lastSignal').innerHTML = `
-        <div>Pair: <b>${pairName(lastDone.pair)}</b></div>
-        <div>Direction: <b>${dirText(lastDone.direction)}</b></div>
-        <div>Result: <b>${simpleResult(lastDone.result)}</b></div>
-        <div>Trade time: ${fmtTime(lastDone.trade_start)} → ${fmtTime(lastDone.trade_end)}</div>
-        <div>Open: ${lastDone.open} | Close: ${lastDone.close}</div>
-        <div>Why chosen: <span class="muted">${humanStrategy(lastDone.strategy)}</span></div>
-      `;
-    } else {
-      document.getElementById('lastSignal').innerHTML = 'No finished signal yet.';
-    }
-
-    // pair stats from recent + overall state not fully exposed; derive from recent history if available in memory? fallback to recent counts
-    const pairStats = {};
-    for(const row of (s.recent||[])){
-      if(row.result!=='WIN' && row.result!=='LOSS') continue;
-      const p=row.pair||'';
-      pairStats[p]=pairStats[p]||{wins:0,losses:0};
-      if(row.result==='WIN') pairStats[p].wins++; else pairStats[p].losses++;
-    }
-    // include memory pair_stats if present
-    const memPairs = (((s.memory||{}).pair_stats)||{});
-    for(const [p,v] of Object.entries(memPairs)){
-      pairStats[p] = {wins:Number(v.wins||0), losses:Number(v.losses||0)};
-    }
-    const pairRows = Object.entries(pairStats).map(([p,v])=>{
-      const total=v.wins+v.losses; const wr=total? (v.wins/total):0;
-      let note='Not enough data yet';
-      if(total>=10 && wr>=0.55) note='Good pair right now';
-      else if(total>=10 && wr<0.5) note='Bad pair right now (bot should avoid)';
-      else if(total>0) note='Still learning this pair';
-      return {p,total,wr,...v,note};
-    }).sort((a,b)=> (b.wr-a.wr) || (b.total-a.total));
-    document.getElementById('pairsTable').innerHTML = pairRows.length ? pairRows.slice(0,20).map(r=>`
-      <tr><td>${pairName(r.p)}</td><td class="good">${r.wins}</td><td class="bad">${r.losses}</td><td>${r.total}</td><td>${pct(r.wr)}</td><td>${r.note}</td></tr>
-    `).join('') : '<tr><td colspan="6" class="muted">No pair results yet. Waiting for live signals.</td></tr>';
-
-    // memory
-    const mem = s.memory || {};
-    let memHtml = '';
-    const bestHour = ((((mem.best||{}).hour_block)||[])[0]);
-    const worstHour = ((((mem.worst||{}).hour_block)||[])[0]);
-    const bestDay = ((((mem.best||{}).weekday)||[])[0]);
-    const worstDay = ((((mem.worst||{}).weekday)||[])[0]);
-    if(bestHour) memHtml += `<div><b>Best time:</b> <span class="good">${bestHour.label}</span> (win rate ${pct(bestHour.win_rate)}, ${bestHour.wins}W/${bestHour.losses}L)</div>`;
-    if(worstHour) memHtml += `<div><b>Worst time:</b> <span class="bad">${worstHour.label}</span> (win rate ${pct(worstHour.win_rate)}, ${worstHour.wins}W/${worstHour.losses}L)</div>`;
-    if(bestDay) memHtml += `<div><b>Best day:</b> <span class="good">${bestDay.label}</span> (${pct(bestDay.win_rate)})</div>`;
-    if(worstDay) memHtml += `<div><b>Worst day:</b> <span class="bad">${worstDay.label}</span> (${pct(worstDay.win_rate)})</div>`;
-    const coverage = mem.coverage || {};
-    memHtml += `<div style="margin-top:8px" class="small">Time memory coverage: ${coverage.pair_time_slots||0} learned slots out of ${coverage.pair_time_slots_total||0} (${coverage.coverage_pct||0}%). More data = smarter choices.</div>`;
-    const slotProofs = (mem.pair_slot_proofs||[]).slice(0,5);
-    if(slotProofs.length){
-      memHtml += `<div style="margin-top:8px"><b>Best learned pair/time setups:</b></div>`;
-      for(const sp of slotProofs){
-        memHtml += `<div class="small">${pairName(sp.pair)} · ${sp.label || sp.slot}: ${humanStrategy(sp.strategy)} (${pct(sp.win_rate)}, ${sp.signals} signals, ${sp.bars||0} candles)</div>`;
-      }
-    }
-    if(!memHtml) memHtml = 'No memory yet. The bot needs more closed candles/signals to learn times and days.';
-    document.getElementById('memoryBox').innerHTML = memHtml;
-
-    // patterns / mistakes
-    const patternsCount = (s.patterns && (s.patterns.saved||s.patterns.count||s.patterns.total)) || 0;
-    let pat = '';
-    pat += `<div><b>Pattern memory:</b> ${patternsCount ? patternsCount + ' saved patterns' : 'learning patterns now (saved automatically as history grows)'}.</div>`;
-    pat += `<div class="small" style="margin-top:6px">A pattern means the bot saw similar last 4-5 candles before. If the same pattern often ended UP or DOWN, the bot remembers it.</div>`;
-    const badPairs = pairRows.filter(x=>x.total>=10 && x.wr < 0.5).slice(0,3);
-    const goodPairs = pairRows.filter(x=>x.total>=10 && x.wr >= 0.55).slice(0,3);
-    pat += `<div style="margin-top:8px"><b>Good pairs now:</b> ${goodPairs.length? goodPairs.map(x=>pairName(x.p)+' ('+pct(x.wr)+')').join(', ') : 'not enough data yet'}</div>`;
-    pat += `<div><b>Bad pairs now:</b> ${badPairs.length? badPairs.map(x=>pairName(x.p)+' ('+pct(x.wr)+')').join(', ') : 'no clearly bad pair yet'}</div>`;
-    const mk = s.mistakes || {};
-    const CAUSE_LABEL = {
-      'no_proof_fallback':'not enough proof (fallback choice)',
-      'against_5m_trend':'went against the 5-minute direction',
-      'against_pattern_memory':'went against remembered candle pattern',
-      'weak_reversal':'reversal without enough proof',
-      'doji_result':'result candle had almost no body',
-      'normal_market_noise':'normal 1-minute market noise'
-    };
-    const prettyCause = (x)=>CAUSE_LABEL[x]||String(x||'').replace(/_/g,' ');
-    pat += `<div style="margin-top:8px"><b>Mistake rule:</b> when a setup loses, the bot saves the pair + direction + time window + reason and blocks that same mistake.</div>`;
-    pat += `<div class="small"><b>Lessons saved:</b> ${mk.unique_setups||0} setups tracked, ${mk.repeated_losing_setups||0} repeated losing setups blocked.</div>`;
-    if((mk.top_causes||[]).length){
-      pat += `<div class="small" style="margin-top:6px"><b>Why losses happened most:</b> ${mk.top_causes.slice(0,4).map(c=>prettyCause(c.cause)).join('; ')}.</div>`;
-    }
-    if((mk.active_blocks||[]).length){
-      const b = mk.active_blocks.slice(0,5).map(x=>`${String(x.combo||'').replaceAll('|',' / ')} (${x.minutes_left}m left, losses ${x.losses})`).join('<br>');
-      pat += `<div class="small bad" style="margin-top:8px"><b>Blocked right now (learned from losses):</b><br>${b}</div>`;
-    } else {
-      pat += `<div class="small good" style="margin-top:8px"><b>No timing block active now.</b> If a pair/time/direction loses again, it gets blocked automatically.</div>`;
-    }
-    if((mk.timing_lessons||[]).length){
-      const tl = mk.timing_lessons.slice(0,5).map(x=>{
-        const col = x.result==='WIN'?'good':'bad';
-        return `<span class="${col}">${x.result}</span> ${pairName(x.pair)} ${x.direction} ${x.hour_block||''} — ${prettyCause(x.cause)}`;
-      }).join('<br>');
-      pat += `<div class="small" style="margin-top:8px"><b>Recent timing lessons:</b><br>${tl}</div>`;
-    }
-    document.getElementById('patternsBox').innerHTML = pat;
-
-    // engine raw log
-    const elog = (s.engine_log || []).slice(-160);
-    const fmtLog = (e)=>{
-      const t = new Date((Number(e.ts)||0)*1000).toISOString().slice(11,19);
-      const rest = Object.entries(e).filter(([k])=>!['ts','kind'].includes(k)).map(([k,v])=>`${k}=${typeof v==='object'?JSON.stringify(v):v}`).join(' ');
-      return `[${t}] ${String(e.kind||'').toUpperCase()} ${rest}`;
-    };
-    const el = document.getElementById('engineLog');
-    if(el){
-      el.textContent = elog.length ? elog.map(fmtLog).join('\n') : 'Waiting for engine log...';
-      el.scrollTop = el.scrollHeight;
-    }
-
-    // recent table
-    const recentRows = (s.recent||[]).slice(0,20);
-    document.getElementById('recentTable').innerHTML = recentRows.length ? recentRows.map(r=>`
-      <tr>
-        <td>${fmtTime(r.trade_start)}</td>
-        <td>${pairName(r.pair)}</td>
-        <td>${dirText(r.direction)}</td>
-        <td>${simpleResult(r.result)}</td>
-        <td class="small">${humanStrategy(r.strategy)}</td>
-      </tr>
-    `).join('') : '<tr><td colspan="5" class="muted">No results yet.</td></tr>';
-
-    // strategies
-    const strategies = s.strategies || {};
-    const spairs = Object.keys(strategies).sort();
-    document.getElementById('strategyTable').innerHTML = spairs.length ? spairs.map(p=>{
-      const st = strategies[p] || {};
-      return `<tr><td>${pairName(p)}</td><td class="small">${humanStrategy(st.spec)}</td><td>${pct(st.oos_win_rate||0)}</td><td class="small">Used for this pair only. Bot can replace it if a better one is found.</td></tr>`;
-    }).join('') : '<tr><td colspan="4" class="muted">No strategy data.</td></tr>';
-
-    // live brain
-    const orb = document.getElementById('brainOrb');
-    orb.className = 'brain-orb ' + (pending ? 'signal' : (fresh < 120 ? 'thinking' : ''));
-    const phase = pending ? 'Watching active signal and waiting for real candle result.' : 'Scanning pairs and looking for a good setup.';
-    const lastLearn = (s.learning && s.learning.updates) || 0;
-    const patTotal = (s.patterns && (s.patterns.total || s.patterns.saved)) || 0;
-    document.getElementById('brainLog').innerHTML = `
-      <div><b>Right now:</b> ${phase}</div>
-      <div><b>What I see:</b> ${s.ticks||0} live price updates, ${s.candles_stored||0} saved candles, ${spairs.length} pairs.</div>
-      <div><b>What I learned:</b> ${lastLearn} learning updates, ${patTotal} candle patterns remembered.</div>
-      <div><b>My rule:</b> no random signal. At least ${Math.round((s.max_signal_gap_seconds||240)/60)} minutes between signals, never two at once, only open OTC pairs.</div>
-    `;
-    const steps = [
-      ['1. See market', `Reading live 1-minute candles from XCharts for ${spairs.length} pairs, every few seconds.`],
-      ['2. Check candles', `Using only closed candles. Saved candles: ${s.candles_stored||0}.`],
-      ['3. Find pattern', `Remembered patterns: ${patTotal}. I compare last 4-5 candles with old patterns.`],
-      ['4. Check time/day', `Learned time slots: ${(s.memory&&s.memory.coverage&&s.memory.coverage.pair_time_slots)||0}. I avoid bad times when possible.`],
-      ['5. Decide', pending ? `Signal is active on ${pairName(pending.pair)} (${dirText(pending.direction)}).` : `Waiting. Next possible decision: ${fmtTime(nextDecision)}.`],
-      ['6. Learn from result', lastDone ? `Last result: ${lastDone.result} on ${pairName(lastDone.pair)}. I save this lesson.` : 'No finished result yet.']
-    ];
-    document.getElementById('brainSteps').innerHTML = steps.map(([a,b])=>`<div class="step"><div class="slabel">${a}</div><div class="sval">${b}</div></div>`).join('');
-
-    // schedule
-    const sched = s.pair_schedule || [];
-    function fmtWindows(x){
-      if(x.always_open) return 'Open 24/7 (OTC)';
-      const ws = x.windows||[];
-      if(!ws.length) return 'Schedule not set';
-      return ws.map(w=>`${(w.days||[]).join(', ')} ${w.start}-${w.end}`).join(' | ');
-    }
-    function parseHM(s){ const [h,m]=String(s||'0:0').split(':').map(Number); return h*60+m; }
-    function nextOpenText(x, nowEpoch){
-      if(x.always_open) return 'Always open';
-      const base = Math.floor((nowEpoch + 3600)/86400)*86400 - 3600; // today's 00:00 UTC+1
-      let best = null;
-      for(const w of (x.windows||[])){
-        const st = parseHM(w.start);
-        for(let ahead=0; ahead<=8; ahead++){
-          const dayStart = base + ahead*86400;
-          const d = new Date((dayStart + 3600)*1000);
-          const dname = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getUTCDay()];
-          if(!(w.days||[]).includes(dname)) continue;
-          const t = dayStart + st*60;
-          if(t > nowEpoch && (best===null || t<best)) best = t;
-          break;
-        }
-      }
-      if(best===null) return 'No window found';
-      const mins = Math.ceil((best - nowEpoch)/60);
-      return mins>=60 ? `Opens in ${Math.floor(mins/60)}h ${mins%60}m` : `Opens in ${mins}m`;
-    }
-    document.getElementById('scheduleTable').innerHTML = sched.length ? sched.map(x=>{
-      const open = !!x.open;
-      return `<tr>
-        <td>${pairName(x.pair)}</td>
-        <td>${open?'<span class="good">OPEN now</span>':`<span class="bad">CLOSED now</span> <span class="small">· ${nextOpenText(x, s.now||Math.floor(Date.now()/1000))}</span>`}</td>
-        <td class="small">${fmtWindows(x)} <span class="muted">(UTC+1)</span></td>
-      </tr>`;
-    }).join('') : '<tr><td colspan="3" class="muted">No schedule data.</td></tr>';
-
-  }catch(e){
-    document.getElementById('status').innerHTML = '<span class="bad">ERROR</span>';
-    document.getElementById('statusNote').textContent = 'Could not load dashboard data.';
-  }
+function renderBrain(){ const m=state.mistakes||{}; setText('trackedSetups', fmtNum(m.unique_setups||0)); setText('blockedSetups', fmtNum(m.repeated_losing_setups||0));
+  const causes=(m.top_causes||[]).slice(0,3).map(c=>String(c.cause||'').replace(/_/g,' ')).join(', '); setText('lossCauseText', causes?('Top causes: '+causes+'.'):'Learning from losses in real time.');
+  const best=(((state.memory||{}).best||{}).hour_block||[])[0]; const worst=(((state.memory||{}).worst||{}).hour_block||[])[0];
+  if(best) setText('bestWindow', best.label||'--'); if(worst) setText('worstWindow', worst.label||'--');
+  if(best||worst) setHTML('brainWindowText', `Best: <span class="mono">${best?best.label:'--'}</span> ${best?('('+fmtPct(best.win_rate)+')'):''} · Watch: <span class="mono">${worst?worst.label:'--'}</span> ${worst?('('+fmtPct(worst.win_rate)+')'):''}`);
+  const lessons=(m.timing_lessons||[]).slice().reverse().slice(0,8);
+  setHTML('lessonsList', lessons.map(l=>{ const win=String(l.result||'').toUpperCase()==='WIN'; return `<div class="loss-item"><div><span class="mono">${pairLabel(l.pair)}</span> <span class="small">${String(l.direction||'')}</span> <span class="small">· ${String(l.hour_block||'')}</span><div class="small" style="margin-top:4px">${String(l.cause||'').replace(/_/g,' ')} ${l.strategy? ' · '+niceStrategy(l.strategy):''}</div></div><div class="pill-sm ${win?'win':'loss'}">${win?'WIN':'LOSS'}</div></div>`; }).join('') || `<div class="small" style="padding:8px 0">No timing lessons yet.</div>`);
 }
-load();
-setInterval(load, 2000);
+function renderRaw(){ const all=(state.engine_log||[]); const q=(($('logFilter')&&$('logFilter').value)||'').trim().toLowerCase();
+  let rows=all.slice(-600).map(e=>{ const t=fmtTime(e.ts); const parts=Object.entries(e).filter(([k])=>!['ts','kind'].includes(k)).map(([k,v])=>`${k}=${typeof v==='object'?JSON.stringify(v):v}`); return `[${t}] ${String(e.kind||'').toUpperCase()} ${parts.join(' ')}`; });
+  if(q) rows=rows.filter(l=>l.toLowerCase().includes(q));
+  const meta=$('logMeta'); if(meta) meta.textContent = `${rows.length} lines shown / ${all.length} in feed • updates every 2s • auto-scroll ${$('logAuto')&&$('logAuto').checked?'on':'off'}`;
+  const el=$('engineLog'); const txt=rows.length?rows.join('\n'):'Waiting for engine log... (bot keeps analyzing; new events appear here live)';
+  if(el.textContent!==txt){ const atBottom = (el.scrollHeight - el.scrollTop - el.clientHeight) < 40; el.textContent=txt; if(($('logAuto')&&$('logAuto').checked) || atBottom) el.scrollTop=el.scrollHeight; } }
+async function fetchState(){ try{ const r=await fetch('/api/state?t='+Date.now(),{cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status); applyState(await r.json()); }catch(e){ /* keep last good state */ } }
+function startPolling(){ stopPolling(); fetchState(); pollTimer=setInterval(()=>{ if(!document.hidden) fetchState(); },2000); }
+function stopPolling(){ if(pollTimer){ clearInterval(pollTimer); pollTimer=null; } }
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden) stopPolling(); else startPolling(); });
+document.querySelectorAll('.tab').forEach(btn=>{ btn.addEventListener('click', ()=>{ document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active')); document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active')); btn.classList.add('active'); $('panel-'+btn.dataset.tab).classList.add('active'); }); });
+$('pairSearch').addEventListener('input', renderPairs); $('openOnly').addEventListener('change', renderPairs);
+const lf=$('logFilter'); if(lf) lf.addEventListener('input', renderRaw);
+const la=$('logAuto'); if(la) la.addEventListener('change', renderRaw);
+const openDrawer=()=>{ $('drawerBackdrop').classList.add('open'); $('drawer').classList.add('open'); }; const closeDrawer=()=>{ $('drawerBackdrop').classList.remove('open'); $('drawer').classList.remove('open'); };
+$('openBackup').onclick=openDrawer; $('closeDrawer').onclick=closeDrawer; $('drawerBackdrop').onclick=closeDrawer;
+async function downloadBackup(){ const msg=$('backupMsg'); msg.textContent='Preparing learning backup...'; try{ const r=await fetch('/api/export?t='+Date.now(),{cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status); const blob=await r.blob(); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='candlemind-learning-backup.json'; document.body.appendChild(a); a.click(); a.remove(); msg.textContent='Backup downloaded.'; }catch(e){ msg.textContent='Backup failed: '+(e.message||e); } }
+async function downloadHistory(){ const msg=$('backupMsg'); msg.textContent='Preparing full history ZIP...'; try{ const r=await fetch('/api/export_history?t='+Date.now(),{cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status); const blob=await r.blob(); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); const day=new Date().toISOString().slice(0,10); a.download='candlemind-history-'+day+'.zip'; document.body.appendChild(a); a.click(); a.remove(); msg.textContent='History ZIP downloaded.'; }catch(e){ msg.textContent='History ZIP failed: '+(e.message||e); } }
+async function restoreBackup(){ const msg=$('backupMsg'); const f=$('fileImport').files&&$('fileImport').files[0]; if(!f){ msg.textContent='Choose a JSON backup file first.'; return; } msg.textContent='Restoring '+f.name+'...'; try{ const txt=await f.text(); const r=await fetch('/api/import',{method:'POST',headers:{'Content-Type':'application/json'},body:txt}); const d=await r.json().catch(()=>({})); if(!r.ok||!d.ok) throw new Error(d.error||('HTTP '+r.status)); msg.textContent='Restore complete (merge-safe).'; fetchState(); }catch(e){ msg.textContent='Restore failed: '+(e.message||e); } }
+$('btnExport').onclick=downloadBackup; $('btnExportHistory').onclick=downloadHistory; $('btnRestore').onclick=restoreBackup;
+const btnChoose=$('btnChooseFile'); const fileIn=$('fileImport'); const fileName=$('fileName');
+if(btnChoose && fileIn){ btnChoose.onclick=()=>fileIn.click(); fileIn.addEventListener('change', ()=>{ fileName.textContent = (fileIn.files&&fileIn.files[0])?fileIn.files[0].name:'No file selected'; }); }
+setInterval(()=>{ const n=nowSec(); const freshBase = state.last_update? (Math.max(0, n-Number(state.last_update||0))) : null; if(freshBase!=null) setText('lastUpdate','Last update: '+freshBase+'s ago'); setText('clockTop','UTC '+new Date(n*1000).toISOString().slice(11,19)); updateCountdown(n); }, 1000);
+applyState(SNAPSHOT); startPolling();
+
 </script>
 </body>
 </html>

@@ -459,5 +459,113 @@ class RegressionTests(unittest.TestCase):
         self.assertIsNone(e._timing_block('EURUSD_otc', 'DOWN', 's1', 5, now + 3600, 0.2))
 
 
+    def test_ml_predict_signature_and_direction_aware_probability(self):
+        """ML must be called with one arg and converted to P(chosen direction)."""
+        from core.candles import Candle, CandleStore
+        from core.live_engine import PrecisionSignalEngine, SIGNAL_FIELDS
+        from core.strategy import Strategy, save_strategies
+
+        class DirectionalWeights:
+            updates = 0
+            def __init__(self):
+                self.calls = []
+            def predict(self, x):
+                self.calls.append(list(x))
+                return 0.9 if float(x[0]) > 0 else 0.1  # P(UP)
+            def summary(self):
+                return {"updates": 0, "calibration_slope": 1.0}
+
+        start = 1798000000
+        pair_up, pair_dn = "EURUSD_otc", "USDJPY_otc"
+        for pair, step in ((pair_up, 0.02), (pair_dn, -0.02)):
+            cfg = os.path.join(self.tmp, pair)
+            os.makedirs(os.path.join(cfg, "config"), exist_ok=True)
+            strat = Strategy("mom_1", "mom_1", win_rate=0.6, oos_win_rate=0.6,
+                             expectancy=0.1, oos_expectancy=0.1, oos_signals=40, score=0.2)
+            save_strategies(os.path.join(cfg, "config", "strategies.json"),
+                            {"payout": 85, "pairs": {pair: {"best": strat.to_dict()}}})
+            store = CandleStore(os.path.join(cfg, "data", "candles"))
+            p = 100.0
+            for i in range(120):
+                o = round(p, 5)
+                c = round(p + step, 5)
+                store.append(Candle(pair, start + (i + 1) * 60, o,
+                                    max(o, c) + 0.001, min(o, c) - 0.001, c, 60))
+                p = c
+            eng = PrecisionSignalEngine(cfg)
+            eng.weights = DirectionalWeights()
+            eng.store = store
+            eng.results_path = os.path.join(cfg, "logs", "live_signals.csv")
+            eng.status_path = os.path.join(cfg, "status.json")
+            os.makedirs(os.path.dirname(eng.results_path), exist_ok=True)
+            eng.rows = []
+            T = start + 121 * 60
+            sig = eng.evaluate_at(T - 30, T)
+            self.assertIsNotNone(sig)
+            self.assertEqual(sig["direction"], "UP" if step > 0 else "DOWN")
+            self.assertGreater(len(eng.weights.calls), 0, "weights.predict must be callable with one arg")
+            calc = [r for r in eng.engine_log if r["kind"] == "calc" and r.get("pair") == pair]
+            self.assertTrue(calc, "candidate must be logged by raw engine")
+            # Direction-aware proof: P(UP)=0.9 -> 0.9 for UP, 1-0.1=0.9 for DOWN
+            self.assertGreaterEqual(min(float(r["ml"]) for r in calc), 0.85)
+
+    def test_train_from_history_is_incremental(self):
+        """Repeated history replay must not drown out live learning."""
+        from core.candles import Candle, CandleStore
+        from core.learner import AdaptiveWeights, train_from_history
+        from core.strategy import Strategy
+        pair = "EURUSD_otc"
+        start = 1798000000
+        store = CandleStore(os.path.join(self.tmp, "data", "candles"))
+        p = 100.0
+        for i in range(120):
+            o = round(p, 5)
+            c = round(p + 0.02, 5)
+            store.append(Candle(pair, start + (i + 1) * 60, o, c + 0.01, o - 0.01, c, 60))
+            p = c
+        strat = Strategy("mom_1", "mom_1", win_rate=0.6, oos_win_rate=0.6,
+                         expectancy=0.1, oos_expectancy=0.1, oos_signals=40, score=0.2)
+        w = AdaptiveWeights(self.tmp)
+        first = train_from_history(store, {pair: strat}, w)
+        self.assertGreater(first, 0)
+        second = train_from_history(store, {pair: strat}, w)
+        self.assertEqual(second, 0, "same archive must never be replayed twice")
+        p = float(store.history(pair)[-1].close)
+        for i in range(30):
+            o = round(p, 5)
+            c = round(p + 0.02, 5)
+            store.append(Candle(pair, start + (151 + i) * 60, o, c + 0.01, o - 0.01, c, 60))
+            p = c
+        third = train_from_history(store, {pair: strat}, w)
+        self.assertGreater(third, 0, "newly closed bars must be trained")
+        w2 = AdaptiveWeights(self.tmp)
+        self.assertEqual(w2.history_cursor.get(pair), int(store.history(pair)[-1].ts))
+
+    def test_time_memory_breakeven_slot_threshold(self):
+        """Slot selection must use payout breakeven (~54%), not 85%+winrate."""
+        from core.candles import Candle, CandleStore
+        from core.strategy import Strategy
+        from core.time_memory import TimeMemory
+        pair = "USDCOP_otc"
+        start = 1798000000
+        store = CandleStore(os.path.join(self.tmp, "data", "candles"))
+        p = 100.0
+        dirs = []
+        for i in range(400):
+            d = 1 if i < 2 else (dirs[i - 2] if (i % 5) in (0, 1, 2) else -dirs[i - 2])
+            dirs.append(d)
+            o = round(p, 5)
+            c = round(p + 0.02 * d, 5)
+            store.append(Candle(pair, start + (i + 1) * 60, o,
+                                max(o, c) + 0.001, min(o, c) - 0.001, c, 60))
+            p = c
+        strat = Strategy("mom_1", "mom_1", win_rate=0.6, oos_win_rate=0.6,
+                         expectancy=0.1, oos_expectancy=0.1, oos_signals=40, score=0.2)
+        tm = TimeMemory(self.tmp)
+        tm.rebuild(store, {pair: strat}, optimize=True)
+        self.assertGreater(tm.data["coverage"]["pair_time_slots"], 0)
+        self.assertTrue(tm.data.get("pair_slot_proofs"))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

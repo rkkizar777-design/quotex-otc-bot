@@ -18,6 +18,7 @@ from .strategy import BarArrays, Strategy, signal_dirs
 
 FEATURES = ("strategy_dir", "hour_sin", "hour_cos", "weekday_sin", "weekday_cos",
             "mom_3", "range_pos", "strategy_edge")
+MODEL_VERSION = 2  # v2: incremental history training, direction-aware probability
 
 
 def _sigmoid(z: float) -> float:
@@ -56,6 +57,8 @@ class AdaptiveWeights:
         self.cal_pairs: List[tuple] = []
         self.last_delta = 0.0
         self.pairs_seen: set[str] = set()
+        self.history_cursor: Dict[str, int] = {}
+        self.model_version = MODEL_VERSION
         if os.path.exists(self.path):
             self.load()
 
@@ -117,10 +120,11 @@ class AdaptiveWeights:
         self.cal_a, self.cal_b = a, b
 
     def to_dict(self) -> dict:
-        return {"features": list(FEATURES), "w": self.w, "count": self.count,
-                "mean": self.mean, "m2": self.m2, "updates": self.updates,
+        return {"model_version": MODEL_VERSION, "features": list(FEATURES), "w": self.w,
+                "count": self.count, "mean": self.mean, "m2": self.m2, "updates": self.updates,
                 "cal_a": self.cal_a, "cal_b": self.cal_b,
-                "cal_pairs": self.cal_pairs[-500:], "pairs_seen": sorted(self.pairs_seen)}
+                "cal_pairs": self.cal_pairs[-500:], "pairs_seen": sorted(self.pairs_seen),
+                "history_cursor": dict(self.history_cursor)}
 
     def save(self, snapshot: bool = False) -> None:
         os.makedirs(os.path.dirname(self.path), exist_ok=True)
@@ -143,6 +147,11 @@ class AdaptiveWeights:
     def load(self) -> None:
         with open(self.path, encoding="utf-8") as f:
             d = json.load(f)
+        # Legacy v1 weights were corrupted by repeated history replay (millions of
+        # duplicate updates, flat calibration). Start clean and learn incrementally.
+        if int(d.get("model_version", 1)) < MODEL_VERSION:
+            self.save()
+            return
         self.w = [float(v) for v in d["w"]]
         self.count = int(d.get("count", 0))
         self.mean = [float(v) for v in d.get("mean", self.mean)]
@@ -151,6 +160,7 @@ class AdaptiveWeights:
         self.cal_a, self.cal_b = float(d.get("cal_a", 1.0)), float(d.get("cal_b", 0.0))
         self.cal_pairs = [(float(z), int(y)) for z, y in d.get("cal_pairs", [])][-500:]
         self.pairs_seen = set(d.get("pairs_seen", []))
+        self.history_cursor = {str(k): int(v) for k, v in (d.get("history_cursor") or {}).items()}
 
     def summary(self) -> dict:
         return {"updates": self.updates, "pairs_covered": len(self.pairs_seen),
@@ -161,17 +171,43 @@ class AdaptiveWeights:
 
 
 def train_from_history(store: CandleStore, strategies: Dict[str, Strategy],
-                       weights: AdaptiveWeights, max_bars: int = 2000) -> None:
-    """Initial 'awareness' training from all archived 1m candles, strictly causal."""
+                       weights: AdaptiveWeights, max_bars: int = 2000) -> int:
+    """Incremental causal training on NEW archived 1m candles only.
+
+    Replaying the same archive every few minutes drowns out real live outcomes,
+    flattens calibration and corrupts running standardization. Each pair is
+    trained once up to its last seen candle timestamp, then only newly closed
+    bars are fed in. Returns the number of new weight updates.
+    """
+    cursor = getattr(weights, "history_cursor", None)
+    if cursor is None:
+        cursor = weights.history_cursor = {}
+    added = 0
     for pair, strat in strategies.items():
         bars = store.history(pair)[-max_bars:]
         if len(bars) < 60:
             continue
+        last_ts = int(bars[-1].ts)
+        # Restored pre-cursor model: do not replay already-learned history.
+        if pair not in cursor:
+            if weights.updates > 0:
+                cursor[pair] = last_ts
+                continue
+            start = 0
+        else:
+            start = next((i for i, b in enumerate(bars) if int(b.ts) > int(cursor[pair])), len(bars))
+            if start >= len(bars):
+                continue
         dirs = signal_dirs(strat, BarArrays(bars))
         edge = strat.oos_win_rate - 0.5
-        for i in range(2, len(bars)):
+        for i in range(max(2, start), len(bars)):
             d = dirs[i]
+            if d == 0:
+                continue
             x = features_at(bars, i, d, edge)
             y = 1 if bars[i].close > bars[i].open else 0
             weights.update(x, y, pair)
-    weights.save(snapshot=True)
+            added += 1
+        cursor[pair] = last_ts
+    weights.save(snapshot=added > 0)
+    return added

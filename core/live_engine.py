@@ -109,8 +109,8 @@ class PrecisionSignalEngine:
             row = {"ts": int(time.time()), "kind": kind}
             row.update(data)
             self.engine_log.append(row)
-            if len(self.engine_log) > 400:
-                self.engine_log = self.engine_log[-400:]
+            if len(self.engine_log) > 1200:
+                self.engine_log = self.engine_log[-1200:]
         except Exception:
             pass
 
@@ -167,7 +167,7 @@ class PrecisionSignalEngine:
             "supabase_status": (self.sync.status if self.sync else "disabled (local only)"),
             "supabase_rows_written": (self.sync.rows_written if self.sync else 0),
             "supabase_bytes_written": (self.sync.bytes_written if self.sync else 0),
-            "engine_log": self.engine_log[-200:],
+            "engine_log": self.engine_log[-600:],
             "last_update": self.last_update,
         }
 
@@ -408,6 +408,7 @@ class PrecisionSignalEngine:
         ctx_map: Dict[str, dict] = {}
         be = 1.0 / (1.0 + self.payout / 100.0)
         wd, hb, mo = slot_of(target_start)
+        self._log_engine('scan', at=decision_ts, target=target_start, pairs=len(self.strategies), gap=MIN_SIGNAL_GAP, mode='live')
         for pair, default in self.strategies.items():
             if not self.schedule.is_open(pair, decision_ts):
                 continue
@@ -457,13 +458,15 @@ class PrecisionSignalEngine:
             if pdir == d and pn >= 8: reasons += 1
             if self.time_memory.pair_edge(pair) > 0: reasons += 1
             if t5 == d: reasons += 1
-            # ML/adaptive model confidence (learned from real outcomes)
-            ml = 0.5
+            # ML/adaptive model confidence (learned from real outcomes).
+            # Model outputs P(UP); convert to P(candle moves in chosen direction d).
+            ml_up = 0.5
             try:
                 x = features_at(hist, len(hist) - 1, d, strat.oos_expectancy)
-                ml = float(self.weights.predict(x, pair))
+                ml_up = float(self.weights.predict(x))
             except Exception:
-                ml = 0.5
+                ml_up = 0.5
+            ml = ml_up if d > 0 else (1.0 - ml_up)
             if ml >= 0.56: reasons += 1
             if ml <= 0.44: reasons -= 1
 
@@ -545,7 +548,7 @@ class PrecisionSignalEngine:
             # reversal setups need extra proof
             spec = (strat.spec or "").lower()
             is_reversal = any(k in spec for k in ("_rev", "engulf", "hammer", "streak", "bb_10_1.5_rev", "bb_10_2.0_rev", "bb_20_1.5_rev", "bb_20_2.0_rev"))
-            ctx_map[pair] = {"t5": t5, "pdir": pdir, "pn": pn, "ml": round(ml, 4),
+            ctx_map[pair] = {"t5": t5, "pdir": pdir, "pn": pn, "ml": round(ml, 4), "ml_up": round(ml_up, 4),
                              "reasons": reasons, "reversal": is_reversal, "proof": reasons,
                              "fallback": False, "loss_key": loss_key}
             # dynamic strictness from recent real performance
@@ -561,15 +564,23 @@ class PrecisionSignalEngine:
             # adaptive model veto: if model disagrees, skip
             if ml <= 0.48 and reasons < 6:
                 continue
+            # when performance is weak, do not trade against 5m trend
+            if recent_wr < 0.55 and t5 == -d:
+                continue
             # avoid pair after 2 recent losses unless very strong
             recent_pair = [r for r in self.rows[-20:] if r.get("pair")==pair and r.get("result") in ("WIN","LOSS")]
             if len(recent_pair) >= 2 and all(r.get("result")=="LOSS" for r in recent_pair[-2:]) and reasons < 6:
+                continue
+            # avoid weak pair+hour slots when history is bad
+            ph = tlm.get(f"{pair}|{hb}") or {}
+            ph_l = int(ph.get("losses", 0)); ph_w = int(ph.get("wins", 0))
+            if ph_l >= 3 and ph_l > (ph_w + 1) and reasons < 6:
                 continue
             # final adaptive score
             final = rank + (ml - 0.5) * 0.35 + reasons * 0.015
             if final <= 0.05:
                 continue
-            self._log_engine('calc', pair=pair, dir=direction, strat=strat.spec, oos_wr=round(strat.oos_win_rate,4), oos_n=strat.oos_signals, score=round(strat.score,4), ml=round(ml,4), t5=t5, pdir=pdir, pn=pn, reasons=reasons, rank=round(rank,4), final=round(final,4))
+            self._log_engine('calc', pair=pair, dir=direction, strat=strat.spec, oos_wr=round(strat.oos_win_rate,4), oos_n=strat.oos_signals, score=round(strat.score,4), ml=round(ml,4), ml_up=round(ml_up,4), t5=t5, pdir=pdir, pn=pn, reasons=reasons, rank=round(rank,4), final=round(final,4))
             candidates.append((final, pair, direction, strat, d))
 
         if not candidates:
@@ -589,11 +600,12 @@ class PrecisionSignalEngine:
                 loss_key = f"{pair}|{direction}|{strat.spec}|{hb}"
                 pdir, pconf, pn = self.patterns.score(pair, hist, n=5)
                 t5 = self._trend_5m(hist)
-                ml = 0.5
+                ml_up = 0.5
                 try:
-                    ml = float(self.weights.predict(features_at(hist, len(hist) - 1, d, strat.oos_expectancy), pair))
+                    ml_up = float(self.weights.predict(features_at(hist, len(hist) - 1, d, strat.oos_expectancy)))
                 except Exception:
                     pass
+                ml = ml_up if d > 0 else (1.0 - ml_up)
                 rank = strat.score + 0.10 * self.time_memory.pair_edge(pair) + (ml - 0.5) * 0.20
                 reasons = 0
                 if t5 == d: rank += 0.03; reasons += 1
@@ -614,13 +626,18 @@ class PrecisionSignalEngine:
                 if strat.oos_signals >= 15 and strat.oos_win_rate >= (be + 0.01) and strat.oos_expectancy > 0:
                     rank += 0.05; reasons += 1
                 final = rank + reasons * 0.01
-                ctx_map[pair] = {"t5": t5, "pdir": pdir, "pn": pn, "ml": round(ml, 4),
+                ctx_map[pair] = {"t5": t5, "pdir": pdir, "pn": pn, "ml": round(ml, 4), "ml_up": round(ml_up, 4),
                                  "reasons": reasons, "reversal": False, "proof": reasons,
                                  "fallback": True, "loss_key": loss_key}
-                if reasons >= 3 and ml >= 0.48 and final > 0.02:
+                # quality fallback only: needs real agreement, not noise
+                strong = (reasons >= 4 and ml >= 0.52 and final > 0.08 and t5 == d)
+                medium = (reasons >= 5 and ml >= 0.50 and final > 0.06 and t5 != -d)
+                if strong or medium:
+                    self._log_engine('calc', pair=pair, dir=direction, strat=strat.spec, oos_wr=round(strat.oos_win_rate,4), oos_n=strat.oos_signals, score=round(strat.score,4), ml=round(ml,4), ml_up=round(ml_up,4), t5=t5, pdir=pdir, pn=pn, reasons=reasons, rank=round(rank,4), final=round(final,4), mode='fallback')
                     fallback.append((final, pair, direction, strat, d))
             if not fallback:
-                # forced signal window: pick best available learned candidate
+                # forced signal window (required): pick best available learned candidate, but still use all proofs
+                forced = []
                 for pair, default in self.strategies.items():
                     if not self.schedule.is_open(pair, decision_ts):
                         continue
@@ -630,33 +647,53 @@ class PrecisionSignalEngine:
                     strat = self.strategy_for(pair, decision_ts)
                     d = strat.direction(BarArrays(hist), len(hist) - 1)
                     if d == 0:
-                        d = 1 if hist[-1].close >= hist[-1].open else -1
+                        continue
                     direction = "UP" if d > 0 else "DOWN"
                     loss_key = f"{pair}|{direction}|{strat.spec}|{hb}"
                     pdir, pconf, pn = self.patterns.score(pair, hist, n=5)
                     t5 = self._trend_5m(hist)
-                    ml = 0.5
+                    ml_up = 0.5
                     try:
-                        ml = float(self.weights.predict(features_at(hist, len(hist) - 1, d, strat.oos_expectancy), pair))
+                        ml_up = float(self.weights.predict(features_at(hist, len(hist) - 1, d, strat.oos_expectancy)))
                     except Exception:
                         pass
-                    rank = strat.score + 0.1 * self.time_memory.pair_edge(pair) + (ml-0.5)*0.2
-                    if t5 == d: rank += 0.03
-                    if t5 == -d: rank -= 0.03
-                    if pn >= 8 and pdir == d: rank += min(0.08, pconf)
-                    if pn >= 8 and pdir == -d: rank -= 0.08
+                    ml = ml_up if d > 0 else (1.0 - ml_up)
+                    rank = strat.score + 0.1 * self.time_memory.pair_edge(pair) + (ml-0.5)*0.25
+                    reasons = 0
+                    if t5 == d: rank += 0.04; reasons += 1
+                    elif t5 == -d: rank -= 0.05; reasons -= 1
+                    if pn >= 8 and pdir == d: rank += min(0.10, pconf); reasons += 1
+                    elif pn >= 8 and pdir == -d: rank -= 0.10; reasons -= 1
+                    if ml >= 0.55: reasons += 1
+                    if ml <= 0.45: reasons -= 1
                     lesson = (self.time_memory.data.get("loss_lessons", {}) or {}).get(loss_key)
                     if isinstance(lesson, dict):
                         lw=int(lesson.get('losses',0)); ww=int(lesson.get('wins',0))
-                        if lw>ww: rank -= min(0.2,0.04*(lw-ww))
-                    ctx_map[pair] = {"t5": t5, "pdir": pdir, "pn": pn, "ml": round(ml,4), "reasons": 1, "reversal": False, "proof": 1, "fallback": True, "loss_key": loss_key}
-                    fallback.append((rank, pair, direction, strat, d))
-            if not fallback:
-                return None
-            fallback.sort(key=lambda x: x[0], reverse=True)
-            candidates = [fallback[0]]
+                        if lw>ww: rank -= min(0.25,0.05*(lw-ww))
+                    tlm2 = self.time_memory.data.get("live_timing_memory", {}) or {}
+                    pdh = tlm2.get(f"{pair}|{direction}|{hb}") or {}
+                    pdh_l = int(pdh.get("losses", 0)); pdh_w = int(pdh.get("wins", 0))
+                    if pdh_l > pdh_w: rank -= min(0.15,0.03*(pdh_l-pdh_w))
+                    recent_pair = [r for r in self.rows[-20:] if r.get("pair")==pair and r.get("result") in ("WIN","LOSS")]
+                    if len(recent_pair) >= 2 and all(r.get("result")=="LOSS" for r in recent_pair[-2:]):
+                        rank -= 0.12
+                    ctx_map[pair] = {"t5": t5, "pdir": pdir, "pn": pn, "ml": round(ml,4), "ml_up": round(ml_up,4), "reasons": reasons, "reversal": False, "proof": reasons, "fallback": True, "forced": True, "loss_key": loss_key}
+                    forced.append((rank, pair, direction, strat, d))
+                if forced:
+                    forced.sort(key=lambda x: x[0], reverse=True)
+                    candidates = [forced[0]]
+                    self._log_engine('forced', pair=candidates[0][1], dir=candidates[0][2], strat=candidates[0][3].spec, score=round(candidates[0][0],4), reason='forced_best_learned')
+                else:
+                    self._log_engine('hold', reason='no_directional_candidate', scanned=len(self.strategies), open_pairs=len([p for p in self.strategies if self.schedule.is_open(p, decision_ts)]))
+                    return None
+            else:
+                fallback.sort(key=lambda x: x[0], reverse=True)
+                candidates = [fallback[0]]
+                self._log_engine('fallback', pair=candidates[0][1], dir=candidates[0][2], strat=candidates[0][3].spec, score=round(candidates[0][0],4), reason='quality_fallback')
         candidates.sort(key=lambda x: x[0], reverse=True)
         score, pair, direction, strat, d = candidates[0]
+        top = [(p,dr,round(sc,4)) for sc,p,dr,_,_ in candidates[:3]]
+        self._log_engine('rank', top=top, total=len(candidates))
         self._log_engine('select', pair=pair, dir=direction, strat=strat.spec, final=round(score,4), candidates=len(candidates))
         signal = {
             "decision_ts": decision_ts,
@@ -688,6 +725,8 @@ class PrecisionSignalEngine:
             strat = self.strategy_for(candle.pair, candle.ts)
             i = len(hist) - 1
             d = strat.direction(BarArrays(hist), i - 2)  # causal: never uses candle i
+            if d == 0:
+                return
             x = features_at(hist, i, d, strat.oos_win_rate - 0.5)
             y = 1 if candle.close > candle.open else 0
             self.weights.update(x, y, candle.pair)
@@ -700,6 +739,13 @@ class PrecisionSignalEngine:
         """Receive a CLOSED candle; learn from it and resolve any pending signal at its real end."""
         self.closed_candles += 1
         self.store.append(candle)
+        try:
+            if str(candle.pair).endswith('_otc'):
+                o=candle.open; c=candle.close; h=candle.high; l=candle.low
+                move = 'UP' if c>o else ('DOWN' if c<o else 'FLAT')
+                self._log_engine('candle', pair=candle.pair, tf='1m', ts=candle.ts, o=round(o,6), h=round(h,6), l=round(l,6), c=round(c,6), move=move)
+        except Exception:
+            pass
         try:
             hist = self.store.history(candle.pair)
             if len(hist) >= 7:
@@ -812,12 +858,21 @@ class PrecisionSignalEngine:
             d, t = self.next_decision(time.time())
             wait = d - time.time()
             if wait > 0:
-                stop.wait(wait)
+                # heartbeat so dashboard shows bot is alive/analyzing
+                try:
+                    if int(wait) % 10 == 0:
+                        self._log_engine('heartbeat', status='analyzing', next_decision_in=round(wait,1), ticks=self.ticks)
+                except Exception:
+                    pass
+                stop.wait(min(wait, 1.0))
                 continue
             if feed is not None and hasattr(feed, "ticks_seen"):
                 self.set_ticks(feed.ticks_seen)
             try:
+                self._log_engine('cycle', at=d, target=t, msg='evaluating all pairs')
                 self.evaluate_at(d, t)
             except Exception as e:
                 print(f"[engine] decision error: {e}", flush=True)
+                try: self._log_engine('error', where='evaluate_at', err=str(e)[:200])
+                except Exception: pass
             stop.wait(0.25)
