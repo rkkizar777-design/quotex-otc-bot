@@ -116,6 +116,12 @@
   </div>
 
   <div class="section card">
+    <h2 style="margin-top:0">Live engine calculations (raw)</h2>
+    <div class="small" style="margin-bottom:8px">Real decision log: every pair checked, scores/reasons/ML, selected signal, and result. Raw format.</div>
+    <pre id="engineLog" style="background:#050a14;color:#9ef7b8;padding:12px;border-radius:8px;max-height:420px;overflow:auto;font-size:12px;line-height:1.45;white-space:pre-wrap;margin:0">Waiting for engine log...</pre>
+  </div>
+
+  <div class="section card">
     <h2 style="margin-top:0">Recent signals/results (last 20)</h2>
     <table>
       <thead><tr><th>Time (UTC)</th><th>Pair</th><th>Direction</th><th>Result</th><th>Why it was chosen (simple)</th></tr></thead>
@@ -408,6 +414,19 @@ async function load(){
       pat += `<div class="small" style="margin-top:8px"><b>Recent timing lessons:</b><br>${tl}</div>`;
     }
     document.getElementById('patternsBox').innerHTML = pat;
+
+    // engine raw log
+    const elog = (s.engine_log || []).slice(-160);
+    const fmtLog = (e)=>{
+      const t = new Date((Number(e.ts)||0)*1000).toISOString().slice(11,19);
+      const rest = Object.entries(e).filter(([k])=>!['ts','kind'].includes(k)).map(([k,v])=>`${k}=${typeof v==='object'?JSON.stringify(v):v}`).join(' ');
+      return `[${t}] ${String(e.kind||'').toUpperCase()} ${rest}`;
+    };
+    const el = document.getElementById('engineLog');
+    if(el){
+      el.textContent = elog.length ? elog.map(fmtLog).join('\n') : 'Waiting for engine log...';
+      el.scrollTop = el.scrollHeight;
+    }
 
     // recent table
     const recentRows = (s.recent||[]).slice(0,20);

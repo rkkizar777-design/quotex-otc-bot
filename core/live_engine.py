@@ -59,6 +59,7 @@ class PrecisionSignalEngine:
         self.pending_ctx: dict = {}
         self.last_chart_candles = 0
         self.last_decision_ts = -10**9
+        self.engine_log: list[dict] = []  # live raw decision/calculation log for dashboard
         self.rows: List[dict] = []
         with open(self.results_path, newline="", encoding="utf-8") as f:
             for r in csv.DictReader(f):
@@ -102,6 +103,16 @@ class PrecisionSignalEngine:
 
     def set_ticks(self, n: int) -> None:
         self.ticks = n
+
+    def _log_engine(self, kind: str, **data):
+        try:
+            row = {"ts": int(time.time()), "kind": kind}
+            row.update(data)
+            self.engine_log.append(row)
+            if len(self.engine_log) > 400:
+                self.engine_log = self.engine_log[-400:]
+        except Exception:
+            pass
 
     def _status_dict(self) -> dict:
         resolved = [r for r in self.rows if r.get("result") in ("WIN", "LOSS")]
@@ -156,6 +167,7 @@ class PrecisionSignalEngine:
             "supabase_status": (self.sync.status if self.sync else "disabled (local only)"),
             "supabase_rows_written": (self.sync.rows_written if self.sync else 0),
             "supabase_bytes_written": (self.sync.bytes_written if self.sync else 0),
+            "engine_log": self.engine_log[-200:],
             "last_update": self.last_update,
         }
 
@@ -428,6 +440,7 @@ class PrecisionSignalEngine:
                 continue
             # strict edge gate: quality + quantity (OTC is noisy)
             if strat.oos_signals < 20 or strat.oos_win_rate < (be + 0.05) or strat.oos_expectancy <= 0:
+                self._log_engine('skip', pair=pair, reason='weak_oos', oos_wr=round(strat.oos_win_rate,4), oos_n=strat.oos_signals, exp=round(strat.oos_expectancy,4))
                 continue
             direction = "UP" if d > 0 else "DOWN"
             rank = strat.score + 0.15 * self.time_memory.pair_edge(pair)
@@ -556,6 +569,7 @@ class PrecisionSignalEngine:
             final = rank + (ml - 0.5) * 0.35 + reasons * 0.015
             if final <= 0.05:
                 continue
+            self._log_engine('calc', pair=pair, dir=direction, strat=strat.spec, oos_wr=round(strat.oos_win_rate,4), oos_n=strat.oos_signals, score=round(strat.score,4), ml=round(ml,4), t5=t5, pdir=pdir, pn=pn, reasons=reasons, rank=round(rank,4), final=round(final,4))
             candidates.append((final, pair, direction, strat, d))
 
         if not candidates:
@@ -643,6 +657,7 @@ class PrecisionSignalEngine:
             candidates = [fallback[0]]
         candidates.sort(key=lambda x: x[0], reverse=True)
         score, pair, direction, strat, d = candidates[0]
+        self._log_engine('select', pair=pair, dir=direction, strat=strat.spec, final=round(score,4), candidates=len(candidates))
         signal = {
             "decision_ts": decision_ts,
             "trade_start": target_start,
@@ -660,6 +675,7 @@ class PrecisionSignalEngine:
         with open(self.results_path, "a", newline="", encoding="utf-8") as f:
             csv.DictWriter(f, fieldnames=SIGNAL_FIELDS, extrasaction="ignore").writerow(signal)
         self.rows.append(signal)
+        self._log_engine('signal', pair=pair, dir=direction, strat=strat.spec, trade_start=target_start)
         self._emit("signal", dict(signal))
         return signal
 
@@ -784,6 +800,10 @@ class PrecisionSignalEngine:
                 pending_ref = p
                 self.pending = None
                 self.pending_ctx = {}
+                try:
+                    self._log_engine('result', pair=pending_ref.get('pair'), dir=pending_ref.get('direction'), result=pending_ref.get('result'), open=pending_ref.get('open'), close=pending_ref.get('close'))
+                except Exception:
+                    pass
                 self._emit("result", pending_ref)
 
     def scheduler(self, stop: threading.Event, feed=None) -> None:
