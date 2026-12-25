@@ -221,7 +221,28 @@ async function restoreBackupFile(file){
     msg.innerHTML = `<span class="bad">Restore failed:</span> ${String(e.message||e)}`;
   }
 }
+async function downloadHistoryZip(){
+  const msg = document.getElementById('backupMsg');
+  const btn = document.getElementById('btnExportHistory');
+  btn.disabled = true;
+  msg.textContent = 'Preparing full history ZIP (candles by pair/day, signals, memory, weights)...';
+  try{
+    const r = await fetch('/api/export_history?t='+Date.now(), {cache:'no-store'});
+    if(!r.ok) throw new Error('Server returned ' + r.status);
+    const blob = await r.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    const day = new Date().toISOString().slice(0,10);
+    a.download = 'candlemind-history-' + day + '.zip';
+    document.body.appendChild(a); a.click(); a.remove();
+    msg.innerHTML = `<span class="good">History ZIP downloaded.</span> Includes candles by pair/day, signals, memory, weights, config (no secrets).`;
+  }catch(e){
+    msg.innerHTML = `<span class="bad">Could not download history ZIP:</span> ${String(e.message||e)}`;
+  }finally{ btn.disabled = false; }
+}
+
 document.getElementById('btnExport').addEventListener('click', downloadBackup);
+document.getElementById('btnExportHistory').addEventListener('click', downloadHistoryZip);
 document.getElementById('btnRestore').addEventListener('click', ()=>document.getElementById('fileImport').click());
 document.getElementById('fileImport').addEventListener('change', e=>{
   const f = e.target.files && e.target.files[0];

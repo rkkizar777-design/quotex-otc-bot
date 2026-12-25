@@ -55,6 +55,58 @@ def make_handler(root: str):
                     with open(p, "rb") as f:
                         body = f.read()
                 self._send(200, body, "application/json; charset=utf-8")
+            elif path in ("/api/export_history", "/api/export-history"):
+                try:
+                    import io, zipfile
+                    buf = io.BytesIO()
+                    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as z:
+                        def add_file(abs_path, arc):
+                            if os.path.exists(abs_path):
+                                z.write(abs_path, arc)
+                        def add_tree(rel_dir, arc_prefix=None):
+                            base = os.path.join(root, rel_dir)
+                            if not os.path.isdir(base):
+                                return
+                            for dp, _, fns in os.walk(base):
+                                for fn in sorted(fns):
+                                    ap = os.path.join(dp, fn)
+                                    rel = os.path.relpath(ap, root).replace('\\','/')
+                                    low = rel.lower()
+                                    if any(x in low for x in ('telegram.local', 'supabase.local', 'github.local', '.local.json', '__pycache__', '.wrangler')):
+                                        continue
+                                    z.write(ap, rel)
+                        # organized history/data
+                        add_tree('data/candles', 'data/candles')
+                        add_tree('logs', 'logs')
+                        add_tree('memory', 'memory')
+                        add_tree('weights', 'weights')
+                        add_tree('state', 'state')
+                        add_tree('config', 'config')
+                        add_file(os.path.join(root, 'status.json'), 'status.json')
+                        add_file(os.path.join(root, 'status_public.json'), 'status_public.json')
+                        # readable manifest
+                        manifest = {
+                            "name": "CandleMind history export",
+                            "created_at": dt.datetime.now(dt.timezone.utc).isoformat(),
+                            "includes": [
+                                "data/candles/<pair>/<day>.csv (all saved OHLC candles by pair/day)",
+                                "logs/live_signals.csv (signal/result history)",
+                                "memory/time_memory.json (time/pattern/loss learning)",
+                                "memory/patterns.json (candle pattern memory)",
+                                "weights/live_weights.json (adaptive learned weights)",
+                                "config/strategies.json and config/pairs/schedule",
+                                "state/ (published backups if present)",
+                            ],
+                            "note": "No secrets included (.local.json excluded)."
+                        }
+                        z.writestr('README_HISTORY_EXPORT.json', json.dumps(manifest, indent=2))
+                    body = buf.getvalue()
+                    day = dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%d')
+                    self._send(200, body, "application/zip", {
+                        "Content-Disposition": f'attachment; filename="candlemind-history-{day}.zip"'
+                    })
+                except Exception as e:
+                    self._send(500, json.dumps({"error": type(e).__name__}).encode(), "application/json; charset=utf-8")
             elif path == "/api/export":
                 try:
                     from tools.learning_export import build_bundle, BUNDLE_VERSION

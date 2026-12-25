@@ -67,6 +67,29 @@ export default {
       }
       return Response.json({ ok: false, error: "backup not available yet" }, { status: 502, headers: CORS });
     }
+    if ((url.pathname === "/api/export_history" || url.pathname === "/api/export-history") && request.method === "GET") {
+      const src = env.BACKEND_URL ? env.BACKEND_URL + "/api/export_history" : "";
+      if (!src) return Response.json({ ok: false, error: "BACKEND_URL not configured" }, { status: 503, headers: CORS });
+      try {
+        const r = await fetch(src + "?t=" + Date.now(), {
+          headers: { "user-agent": "otc-bot-worker", "cache-control": "no-cache" },
+          cf: { cacheTtl: 0, cacheEverything: false },
+        });
+        const body = await r.arrayBuffer();
+        const day = new Date().toISOString().slice(0, 10);
+        return new Response(body, {
+          status: r.status,
+          headers: {
+            ...CORS,
+            "content-type": r.headers.get("content-type") || "application/zip",
+            "cache-control": "no-store",
+            "content-disposition": r.headers.get("content-disposition") || `attachment; filename="candlemind-history-${day}.zip"`,
+          },
+        });
+      } catch (e) {
+        return Response.json({ ok: false, error: String(e) }, { status: 502, headers: CORS });
+      }
+    }
     if (url.pathname === "/api/import" && request.method === "POST") {
       if (!env.BACKEND_URL) {
         return Response.json({ ok: false, error: "BACKEND_URL not configured" }, { status: 503, headers: CORS });
