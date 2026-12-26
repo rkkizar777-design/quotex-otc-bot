@@ -232,6 +232,7 @@ def format_signal(ev: dict, stats: dict | None = None) -> str:
         total = int(stats.get("wins", 0)) + int(stats.get("losses", 0))
         wr = float(stats.get("win_rate", 0)) * 100
         lines.append(f"📊 {stats.get('wins', 0)}W / {stats.get('losses', 0)}L ({total}) · {wr:.1f}%")
+    lines.append("⏳ Wait for T-10s confirmation...")
     return "\n".join(lines)
 
 
@@ -316,20 +317,36 @@ def is_configured() -> bool:
     return bool(cfg.get("bot_token") and cfg.get("chat_id") and cfg.get("enabled", True))
 
 
+def format_signal_update(ev: dict) -> str:
+    pair = (ev.get("pair") or "").replace("_otc", "-OTCq")
+    direction = "CALL  \U0001F53C" if ev.get("direction") == "UP" else "PUT  \U0001F53D"
+    old = ev.get("rechecked_from") or "previous signal"
+    return (f"\U0001F501 <b>T-10s CHECK: SIGNAL CHANGED</b> \u26A0\uFE0F\n"
+            f"\u274C Old: {old}\n"
+            f"\u2705 New: \U0001F4B3 <b>{pair}</b> | {direction}\n"
+            f"\U0001F9E0 {ev.get('strategy','')}\n"
+            f"\u23F3 Use this NEW confirmed signal.")
+
+
 def on_engine_event(ev: dict, stats: dict | None = None) -> None:
     """Hook for PrecisionSignalEngine.on_event; non-blocking, fires immediately."""
     kind = ev.get("type")
-    if kind not in ("signal", "result"):
+    if kind not in ("signal", "result", "signal_update"):
         return
     decision = int(ev.get("decision_ts", 0) or 0)
-    key = decision * 2 + (1 if kind == "result" else 0)
+    key = decision * 10 + (1 if kind == "result" else (2 if kind == "signal_update" else 0))
     with _lock:
         if key in _seen:
             return
         _seen.add(key)
         if len(_seen) > 4000:
             _seen.clear()
-    text = format_signal(ev, stats) if kind == "signal" else format_result(ev, stats)
+    if kind == "signal":
+        text = format_signal(ev, stats)
+    elif kind == "signal_update":
+        text = format_signal_update(ev)
+    else:
+        text = format_result(ev, stats)
     start_worker()
     item = ("photo" if kind == "result" else "text", text, ev)
     try:

@@ -477,7 +477,10 @@ class PrecisionSignalEngine:
         be = 1.0 / (1.0 + self.payout / 100.0)
         wd, hb, mo = slot_of(target_start)
         self._log_engine('scan', at=decision_ts, target=target_start, pairs=len(self.strategies), gap=MIN_SIGNAL_GAP, mode='live')
+        blocked_pairs = {'GBPUSD_otc'}
         for pair, default in self.strategies.items():
+            if pair in blocked_pairs:
+                continue
             if not self.schedule.is_open(pair, decision_ts):
                 continue
             strat = self.strategy_for(pair, decision_ts)
@@ -654,6 +657,8 @@ class PrecisionSignalEngine:
             # Adaptive fallback: only strong learned setups (skip noise).
             fallback = []
             for pair, default in self.strategies.items():
+                if pair in {'GBPUSD_otc'}:
+                    continue
                 if not self.schedule.is_open(pair, decision_ts):
                     continue
                 strat = self.strategy_for(pair, decision_ts)
