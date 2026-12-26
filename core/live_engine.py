@@ -314,6 +314,53 @@ class PrecisionSignalEngine:
             return True
         return False
 
+    def _streak_safe_adjust(self, pair: str, direction: str, spec: str, hb: int) -> float:
+        """Penalty/bonus for streak-safe forced selection (keeps forced, avoids loss streak patterns)."""
+        adj = 0.0
+        rows = [r for r in self.rows[-40:] if r.get("result") in ("WIN", "LOSS")]
+        # global loss streak protection
+        g = 0
+        for r in reversed(rows):
+            if r.get("result") == "LOSS": g += 1
+            else: break
+        # pair/direction recent performance
+        pair_rows = [r for r in rows if r.get("pair") == pair]
+        dir_rows = [r for r in rows if r.get("pair") == pair and r.get("direction") == direction]
+        pair_losses = 0
+        for r in reversed(pair_rows):
+            if r.get("result") == "LOSS": pair_losses += 1
+            else: break
+        dir_losses = 0
+        for r in reversed(dir_rows):
+            if r.get("result") == "LOSS": dir_losses += 1
+            else: break
+        # avoid repeating same losing setup
+        if pair_losses >= 2: adj -= 0.35
+        elif pair_losses == 1: adj -= 0.12
+        if dir_losses >= 1: adj -= 0.12
+        # last global loss: prefer different pair than last loser
+        if rows and rows[-1].get("result") == "LOSS":
+            if rows[-1].get("pair") == pair: adj -= 0.18
+            if rows[-1].get("pair") == pair and rows[-1].get("direction") == direction: adj -= 0.10
+            if rows[-1].get("strategy") == spec and rows[-1].get("pair") == pair: adj -= 0.10
+        # after 2 global losses in row: be very strict - reward stable pairs
+        if g >= 2:
+            wins = sum(1 for r in pair_rows[-10:] if r.get("result") == "WIN")
+            losses = sum(1 for r in pair_rows[-10:] if r.get("result") == "LOSS")
+            if wins > losses: adj += 0.10
+            elif losses > wins: adj -= 0.15
+        # timing memory streak
+        tlm = (self.time_memory.data.get("live_timing_memory", {}) or {})
+        for key in (f"{pair}|{direction}|{spec}|{hb}", f"{pair}|{direction}|{hb}", f"{pair}|{hb}"):
+            rec = tlm.get(key) or {}
+            st = int(rec.get("streak", 0) or 0)
+            if st >= 2: adj -= min(0.25, 0.08 * st)
+            elif st == 1: adj -= 0.05
+            w = int(rec.get("wins", 0) or 0); l = int(rec.get("losses", 0) or 0)
+            if w + l >= 4:
+                adj += max(-0.10, min(0.10, (w - l) * 0.02))
+        return adj
+
     def _timing_block(self, pair: str, direction: str, spec: str, hb: int,
                       now_ts: int, rank: float = 1.0) -> Optional[str]:
         """Adaptive mode: learn from losses but never hard-block trading."""
@@ -415,12 +462,16 @@ class PrecisionSignalEngine:
                    "strategy": spec, "result": result, "cause": cause})
         self.time_memory.data["timing_lessons"] = tl[-60:]
 
-    def evaluate_at(self, decision_ts: int, target_start: int) -> Optional[dict]:
+    def evaluate_at(self, decision_ts: int, target_start: int, recheck: bool = False) -> Optional[dict]:
         """Evaluate all 28 pair strategies at decision D for target candle [T, T+60)."""
         # Strict sequencing: never emit another signal while one is still running;
         # its real WIN/LOSS result is emitted when that 1m candle closes.
-        if self.pending is not None or decision_ts - self.last_decision_ts < MIN_SIGNAL_GAP:
-            return None
+        if recheck:
+            if self.pending is None or int(self.pending.get('trade_start', 0)) != int(target_start):
+                return None
+        else:
+            if self.pending is not None or decision_ts - self.last_decision_ts < MIN_SIGNAL_GAP:
+                return None
         candidates = []
         ctx_map: Dict[str, dict] = {}
         be = 1.0 / (1.0 + self.payout / 100.0)
@@ -581,9 +632,7 @@ class PrecisionSignalEngine:
             # adaptive model veto: if model disagrees, skip
             if ml <= 0.48 and reasons < 6:
                 continue
-            # when performance is weak, do not trade against 5m trend
-            if recent_wr < 0.55 and t5 == -d:
-                continue
+            # 5m trend is context only (OTC retests a lot) - no hard block
             # avoid pair after 2 recent losses unless very strong
             recent_pair = [r for r in self.rows[-20:] if r.get("pair")==pair and r.get("result") in ("WIN","LOSS")]
             if len(recent_pair) >= 2 and all(r.get("result")=="LOSS" for r in recent_pair[-2:]) and reasons < 6:
@@ -593,8 +642,9 @@ class PrecisionSignalEngine:
             ph_l = int(ph.get("losses", 0)); ph_w = int(ph.get("wins", 0))
             if ph_l >= 3 and ph_l > (ph_w + 1) and reasons < 6:
                 continue
+            streak_adj = self._streak_safe_adjust(pair, direction, strat.spec, hb)
             # final adaptive score
-            final = rank + (ml - 0.5) * 0.35 + reasons * 0.015
+            final = rank + (ml - 0.5) * 0.35 + reasons * 0.015 + streak_adj
             if final <= 0.05:
                 continue
             self._log_engine('calc', pair=pair, dir=direction, strat=strat.spec, oos_wr=round(strat.oos_win_rate,4), oos_n=strat.oos_signals, score=round(strat.score,4), ml=round(ml,4), ml_up=round(ml_up,4), t5=t5, pdir=pdir, pn=pn, reasons=reasons, rank=round(rank,4), final=round(final,4))
@@ -642,13 +692,14 @@ class PrecisionSignalEngine:
                 if pdh_l > pdh_w: rank -= min(0.12, 0.03 * (pdh_l - pdh_w))
                 if strat.oos_signals >= 15 and strat.oos_win_rate >= (be + 0.01) and strat.oos_expectancy > 0:
                     rank += 0.05; reasons += 1
-                final = rank + reasons * 0.01
+                streak_adj = self._streak_safe_adjust(pair, direction, strat.spec, hb)
+                final = rank + reasons * 0.01 + streak_adj
                 ctx_map[pair] = {"t5": t5, "pdir": pdir, "pn": pn, "ml": round(ml, 4), "ml_up": round(ml_up, 4),
                                  "reasons": reasons, "reversal": False, "proof": reasons,
-                                 "fallback": True, "loss_key": loss_key}
-                # quality fallback only: needs real agreement, not noise
-                strong = (reasons >= 4 and ml >= 0.52 and final > 0.08 and t5 == d)
-                medium = (reasons >= 5 and ml >= 0.50 and final > 0.06 and t5 != -d)
+                                 "fallback": True, "loss_key": loss_key, "streak_adj": round(streak_adj,4)}
+                # quality fallback only: needs real agreement, not noise (no 5m hard rule)
+                strong = (reasons >= 4 and ml >= 0.52 and final > 0.08)
+                medium = (reasons >= 5 and ml >= 0.50 and final > 0.06)
                 if strong or medium:
                     self._log_engine('calc', pair=pair, dir=direction, strat=strat.spec, oos_wr=round(strat.oos_win_rate,4), oos_n=strat.oos_signals, score=round(strat.score,4), ml=round(ml,4), ml_up=round(ml_up,4), t5=t5, pdir=pdir, pn=pn, reasons=reasons, rank=round(rank,4), final=round(final,4), mode='fallback')
                     fallback.append((final, pair, direction, strat, d))
@@ -694,7 +745,9 @@ class PrecisionSignalEngine:
                     recent_pair = [r for r in self.rows[-20:] if r.get("pair")==pair and r.get("result") in ("WIN","LOSS")]
                     if len(recent_pair) >= 2 and all(r.get("result")=="LOSS" for r in recent_pair[-2:]):
                         rank -= 0.12
-                    ctx_map[pair] = {"t5": t5, "pdir": pdir, "pn": pn, "ml": round(ml,4), "ml_up": round(ml_up,4), "reasons": reasons, "reversal": False, "proof": reasons, "fallback": True, "forced": True, "loss_key": loss_key}
+                    streak_adj = self._streak_safe_adjust(pair, direction, strat.spec, hb)
+                    rank = rank + streak_adj
+                    ctx_map[pair] = {"t5": t5, "pdir": pdir, "pn": pn, "ml": round(ml,4), "ml_up": round(ml_up,4), "reasons": reasons, "reversal": False, "proof": reasons, "fallback": True, "forced": True, "loss_key": loss_key, "streak_adj": round(streak_adj,4)}
                     forced.append((rank, pair, direction, strat, d))
                 if forced:
                     forced.sort(key=lambda x: x[0], reverse=True)
@@ -723,6 +776,38 @@ class PrecisionSignalEngine:
             "oos_win_rate": round(strat.oos_win_rate, 4),
             "open": "", "close": "", "result": "PENDING",
         }
+        if recheck:
+            old = self.pending or {}
+            old_pair = old.get('pair'); old_dir = old.get('direction'); old_score = float(old.get('score') or 0.0)
+            changed = (pair != old_pair or direction != old_dir)
+            better = score >= (old_score + 0.08)
+            if changed and better:
+                signal["rechecked_from"] = f"{old_pair} {old_dir}"
+                self.pending_ctx = ctx_map.get(pair, {})
+                self.pending = dict(signal)
+                # update last pending row in memory/csv best-effort
+                for i in range(len(self.rows)-1, -1, -1):
+                    if self.rows[i].get('result') == 'PENDING' and int(self.rows[i].get('trade_start') or 0) == int(target_start):
+                        self.rows[i].update(signal)
+                        break
+                try:
+                    rows = []
+                    with open(self.results_path, newline='', encoding='utf-8') as f:
+                        rows = list(csv.DictReader(f))
+                    for i in range(len(rows)-1, -1, -1):
+                        if rows[i].get('result') == 'PENDING' and str(rows[i].get('trade_start')) == str(target_start):
+                            rows[i].update({k: str(v) for k, v in signal.items()})
+                            break
+                    with open(self.results_path, 'w', newline='', encoding='utf-8') as f:
+                        w = csv.DictWriter(f, fieldnames=SIGNAL_FIELDS, extrasaction='ignore')
+                        w.writeheader(); w.writerows(rows)
+                except Exception:
+                    pass
+                self._log_engine('recheck', pair=pair, dir=direction, strat=strat.spec, final=round(score,4), old_pair=old_pair, old_dir=old_dir, old_score=round(old_score,4), reason='blind_spot_recheck')
+                self._emit("signal_update", dict(signal))
+                return signal
+            self._log_engine('recheck', pair=old_pair, dir=old_dir, kept=True, reason='no_better_candidate')
+            return None
         self.last_decision_ts = decision_ts
         self.pending_ctx = ctx_map.get(pair, {})
         self.pending = dict(signal)  # separate from self.rows so chart/ctx never pollute CSV
@@ -888,6 +973,14 @@ class PrecisionSignalEngine:
             try:
                 self._log_engine('cycle', at=d, target=t, msg='evaluating all pairs')
                 self.evaluate_at(d, t)
+                # Blind-spot fix: recheck at T-10s (before entry) with latest closed candles.
+                if self.pending is not None and int(self.pending.get('trade_start', 0)) == int(t):
+                    wait2 = (t - 10) - time.time()
+                    if wait2 > 0:
+                        stop.wait(min(wait2, 20.0))
+                    if (not stop.is_set()) and self.pending is not None and int(self.pending.get('trade_start', 0)) == int(t) and time.time() < t:
+                        self._log_engine('cycle', at=int(time.time()), target=t, msg='T-10s blind-spot recheck')
+                        self.evaluate_at(int(time.time()), t, recheck=True)
             except Exception as e:
                 print(f"[engine] decision error: {e}", flush=True)
                 try: self._log_engine('error', where='evaluate_at', err=str(e)[:200])
