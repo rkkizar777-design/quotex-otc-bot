@@ -648,32 +648,12 @@ class PrecisionSignalEngine:
                 rank += 0.02; reasons += 1
             if avg_rng > 0 and 0.6 <= (rng / avg_rng) <= 1.8:
                 rank += 0.01
-            # Price action (real candle behavior)
+            # Price action context (displayed in Telegram). Scoring weight kept neutral for now.
             pa_bias = int(pa.get('bias') or 0)
             if pa_bias == d:
-                rank += 0.03; reasons += 1
+                reasons += 1
             elif pa_bias == -d:
-                rank -= 0.03; reasons -= 1
-            if d == 1 and pa.get('reject_up') and pa.get('reasons'):
-                rank += 0.04; reasons += 1
-            if d == -1 and pa.get('reject_down') and pa.get('reasons'):
-                rank += 0.04; reasons += 1
-            if d == 1 and pa.get('sweep_down'):
-                rank += 0.05; reasons += 1
-            if d == -1 and pa.get('sweep_up'):
-                rank += 0.05; reasons += 1
-            if d == 1 and pa.get('retest_up'):
-                rank += 0.04; reasons += 1
-            if d == -1 and pa.get('retest_down'):
-                rank += 0.04; reasons += 1
-            if d == 1 and pa.get('strong_up') and pa_bias != -1:
-                rank += 0.02
-            if d == -1 and pa.get('strong_down') and pa_bias != 1:
-                rank += 0.02
-            if d == 1 and pa.get('reject_down'):
-                rank -= 0.03
-            if d == -1 and pa.get('reject_up'):
-                rank -= 0.03
+                reasons -= 1
             # per-pair historical behavior (deep profile)
             prof = (self.pair_profiles or {}).get(pair) or {}
             cont = (prof.get('continuation') or {})
@@ -803,14 +783,8 @@ class PrecisionSignalEngine:
                 if ml >= 0.55: reasons += 1
                 if ml <= 0.45: reasons -= 1
                 pa_bias = int(pa.get('bias') or 0)
-                if pa_bias == d: rank += 0.03; reasons += 1
-                elif pa_bias == -d: rank -= 0.03; reasons -= 1
-                if d == 1 and pa.get('sweep_down'): rank += 0.05; reasons += 1
-                if d == -1 and pa.get('sweep_up'): rank += 0.05; reasons += 1
-                if d == 1 and pa.get('retest_up'): rank += 0.04; reasons += 1
-                if d == -1 and pa.get('retest_down'): rank += 0.04; reasons += 1
-                if d == 1 and pa.get('reject_up'): rank += 0.02
-                if d == -1 and pa.get('reject_down'): rank += 0.02
+                if pa_bias == d: reasons += 1
+                elif pa_bias == -d: reasons -= 1
                 lesson = (self.time_memory.data.get("loss_lessons", {}) or {}).get(loss_key)
                 if isinstance(lesson, dict):
                     lw = int(lesson.get("losses", 0)); ww = int(lesson.get("wins", 0))
@@ -867,14 +841,8 @@ class PrecisionSignalEngine:
                     if ml >= 0.55: reasons += 1
                     if ml <= 0.45: reasons -= 1
                     pa_bias = int(pa.get('bias') or 0)
-                    if pa_bias == d: rank += 0.03; reasons += 1
-                    elif pa_bias == -d: rank -= 0.03; reasons -= 1
-                    if d == 1 and pa.get('sweep_down'): rank += 0.05; reasons += 1
-                    if d == -1 and pa.get('sweep_up'): rank += 0.05; reasons += 1
-                    if d == 1 and pa.get('retest_up'): rank += 0.04; reasons += 1
-                    if d == -1 and pa.get('retest_down'): rank += 0.04; reasons += 1
-                    if d == 1 and pa.get('reject_up'): rank += 0.02
-                    if d == -1 and pa.get('reject_down'): rank += 0.02
+                    if pa_bias == d: reasons += 1
+                    elif pa_bias == -d: reasons -= 1
                     lesson = (self.time_memory.data.get("loss_lessons", {}) or {}).get(loss_key)
                     if isinstance(lesson, dict):
                         lw=int(lesson.get('losses',0)); ww=int(lesson.get('wins',0))
