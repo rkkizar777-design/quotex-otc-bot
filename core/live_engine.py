@@ -854,15 +854,37 @@ class PrecisionSignalEngine:
                     recent_pair = [r for r in self.rows[-20:] if r.get("pair")==pair and r.get("result") in ("WIN","LOSS")]
                     if len(recent_pair) >= 2 and all(r.get("result")=="LOSS" for r in recent_pair[-2:]):
                         rank -= 0.12
+                    recent_same = [r for r in self.rows[-30:] if r.get("pair")==pair and r.get("strategy")==strat.spec and r.get("result") in ("WIN","LOSS")]
+                    if len(recent_same) >= 2 and sum(1 for r in recent_same[-3:] if r.get("result")=="LOSS") >= 2:
+                        rank -= 0.10
+                    # conflict penalty: avoid weak forced setups
+                    conflicts = 0
+                    if t5 == -d: conflicts += 1
+                    if pa_bias == -d: conflicts += 1
+                    if pn >= 8 and pdir == -d: conflicts += 1
+                    if conflicts >= 2:
+                        rank -= 0.18
+                    # strong confluence bonus
+                    agrees = 0
+                    if t5 == d: agrees += 1
+                    if pa_bias == d: agrees += 1
+                    if pn >= 8 and pdir == d: agrees += 1
+                    if ml >= 0.55 and d > 0: agrees += 1
+                    if ml <= 0.45 and d < 0: agrees += 1
+                    rank += min(0.12, 0.03 * agrees)
+                    quality = reasons + agrees - conflicts
                     streak_adj = self._streak_safe_adjust(pair, direction, strat.spec, hb)
                     rank = rank + streak_adj
                     ctx_map[pair] = {"t5": t5, "pdir": pdir, "pn": pn, "ml": round(ml,4), "ml_up": round(ml_up,4), "reasons": reasons, "reversal": False, "proof": reasons, "fallback": True, "forced": True, "loss_key": loss_key, "streak_adj": round(streak_adj,4),
-                                     "pa_bias": int(pa.get('bias') or 0), "pa": list(pa.get('reasons') or [])[:4], "pa_structure": int(pa.get('structure') or 0)}
-                    forced.append((rank, pair, direction, strat, d))
+                                     "pa_bias": int(pa.get('bias') or 0), "pa": list(pa.get('reasons') or [])[:4], "pa_structure": int(pa.get('structure') or 0), "quality": quality}
+                    forced.append((rank, quality, pair, direction, strat, d))
                 if forced:
-                    forced.sort(key=lambda x: x[0], reverse=True)
-                    candidates = [forced[0]]
-                    self._log_engine('forced', pair=candidates[0][1], dir=candidates[0][2], strat=candidates[0][3].spec, score=round(candidates[0][0],4), reason='forced_best_learned')
+                    forced.sort(key=lambda x: (x[0], x[1]), reverse=True)
+                    # prefer non-conflicting setups first when available
+                    strong = [x for x in forced if x[1] >= 1]
+                    pick = strong[0] if strong else forced[0]
+                    candidates = [(pick[0], pick[2], pick[3], pick[4], pick[5])]
+                    self._log_engine('forced', pair=pick[2], dir=pick[3], strat=pick[4].spec, score=round(pick[0],4), quality=pick[1], reason='best_confluence_forced')
                 else:
                     self._log_engine('hold', reason='no_directional_candidate', scanned=len(self.strategies), open_pairs=len([p for p in self.strategies if self.schedule.is_open(p, decision_ts)]))
                     return None
