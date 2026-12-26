@@ -353,6 +353,10 @@ class PrecisionSignalEngine:
         return self.time_memory.strategy_for(pair, decision_ts, self.strategies)
 
     @staticmethod
+    def _pair_allowed(pair: str) -> bool:
+        return pair not in {'GBPUSD_otc'}
+
+    @staticmethod
     def _trend_5m(hist: List[Candle]) -> int:
         """5m context from 1m candles: +1 up, -1 down, 0 unclear."""
         if len(hist) < 35:
@@ -1114,11 +1118,22 @@ class PrecisionSignalEngine:
         if now is None:
             now = time.time()
         raw = str(pair or "").strip()
-        pair = raw.lower().replace("-", "_").replace("/", "_")
-        if pair.endswith("_otcq"):
+        pair = raw.replace("-", "_").replace("/", "_")
+        if pair.lower().endswith("_otcq"):
             pair = pair[:-1]
-        if not pair.endswith("_otc"):
+        if not pair.lower().endswith("_otc"):
             pair = pair + "_otc"
+        want = pair.lower()
+        resolved = None
+        for k in list(self.store._mem.keys()) + list(self.strategies.keys()):
+            if str(k).lower() == want:
+                resolved = k
+                break
+        if resolved:
+            pair = resolved
+        else:
+            # default to canonical format like EURUSD_otc
+            pair = pair[:-4].upper() + "_otc" if want.endswith('_otc') else pair
         if not self._pair_allowed(pair):
             return {"ok": False, "error": "pair_not_allowed", "pair": pair}
         decision_ts, target_start = self.next_decision(now)

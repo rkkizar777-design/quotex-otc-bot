@@ -89,10 +89,10 @@ def make_handler(root: str, engine_provider=None):
                     body = json.dumps({"ok": False, "error": str(e)}).encode()
                 self._send(200, body, "application/json; charset=utf-8")
             elif path == "/api/candles":
-                pair = (qs.get("pair") or [""])[0].strip().lower().replace("-", "_").replace("/", "_")
-                if pair.endswith("_otcq"):
+                pair = (qs.get("pair") or [""])[0].strip().replace("-", "_").replace("/", "_")
+                if pair.lower().endswith("_otcq"):
                     pair = pair[:-1]
-                if pair and not pair.endswith("_otc"):
+                if pair and not pair.lower().endswith("_otc"):
                     pair = pair + "_otc"
                 try:
                     limit = int((qs.get("limit") or ["120"])[0])
@@ -104,9 +104,14 @@ def make_handler(root: str, engine_provider=None):
                     if engine is None:
                         body = json.dumps({"ok": False, "error": "engine_not_available"}).encode()
                     else:
-                        hist = engine.store.history(pair)[-limit:] if pair else []
+                        want = pair.lower()
+                        resolved = pair
+                        for k in list(getattr(engine.store, '_mem', {}).keys()) + list(getattr(engine, 'strategies', {}).keys()):
+                            if str(k).lower() == want:
+                                resolved = k; break
+                        hist = engine.store.history(resolved)[-limit:] if resolved else []
                         rows = [{"ts": c.ts, "open": c.open, "high": c.high, "low": c.low, "close": c.close} for c in hist]
-                        body = json.dumps({"ok": True, "pair": pair, "symbol": pair[:-4].upper()+"-OTCq" if pair.endswith('_otc') else pair, "candles": rows}, ensure_ascii=False).encode("utf-8")
+                        body = json.dumps({"ok": True, "pair": resolved, "symbol": resolved[:-4].upper()+"-OTCq" if resolved.lower().endswith('_otc') else resolved, "candles": rows}, ensure_ascii=False).encode("utf-8")
                 except Exception as e:
                     body = json.dumps({"ok": False, "error": str(e)}).encode()
                 self._send(200, body, "application/json; charset=utf-8")
