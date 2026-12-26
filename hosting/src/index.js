@@ -100,7 +100,7 @@ export default {
         return Response.json({ ok: false, error: String(e) }, { status: 502, headers: CORS });
       }
     }
-    if ((url.pathname === "/api/analyze" || url.pathname === "/api/candles" || url.pathname === "/api/pairs") && request.method === "GET") {
+    if ((url.pathname === "/api/analyze" || url.pathname === "/api/candles" || url.pathname === "/api/pairs" || url.pathname === "/api/live") && request.method === "GET") {
       if (!env.BACKEND_URL) {
         return Response.json({ ok: false, error: "BACKEND_URL not configured" }, { status: 503, headers: CORS });
       }

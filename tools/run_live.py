@@ -299,6 +299,8 @@ def main():
                 feed.tick_log = ""
             feed_ref["obj"] = feed
             feed_ref["stale"] = False
+            if engine_ref.get("obj") is not None:
+                engine_ref["obj"].feed = feed
             try:
                 print(f"[live] connected: {len(feed.list_pairs())} currency pairs | "
                       f"ticks={feed.ticks_seen} | mode={feed.mode}", flush=True)

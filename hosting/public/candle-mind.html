@@ -172,8 +172,22 @@ const $=s=>document.querySelector(s),panel=$("#panel"),go=$("#go"),cv=$("#live")
 let data=[],pair="EURUSD-OTCQ",price=1.085,timers=[],clock,minute=Math.floor(Date.now()/60000);
 function next(){const o=price;price+=(Math.random()-.5)*.0009;return{open:o,close:price,high:Math.max(o,price)+Math.random()*.0003,low:Math.min(o,price)-Math.random()*.0003}}
 function reset(){data=FEED?[]:Array.from({length:18},next);$("#src").textContent=FEED?"Connecting live candles...":"Preview, not market data";if(FEED)poll()}
-async function poll(){const a=pair;try{const r=await fetch(FEED+"?pair="+encodeURIComponent(a)+"&limit=18&t="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;const j=await r.json();if(a!==pair)return;const rows=(Array.isArray(j)?j:(j.candles||[])).map(c=>({open:+c.open,high:+c.high,low:+c.low,close:+c.close,ts:+c.ts||0})).filter(c=>Number.isFinite(c.open)&&Number.isFinite(c.high)&&Number.isFinite(c.low)&&Number.isFinite(c.close));
-  if(rows.length){data=rows.slice(-18);price=data[data.length-1].close;$("#src").textContent="Live real candles"} else {$("#src").textContent="Waiting for live candles..."}}
+async function poll(){const a=pair;try{
+  const r=await fetch(FEED+"?pair="+encodeURIComponent(a)+"&limit=18&t="+Date.now(),{cache:"no-store"});
+  if(!r.ok)throw 0;const j=await r.json();if(a!==pair)return;
+  let rows=(Array.isArray(j)?j:(j.candles||[])).map(c=>({open:+c.open,high:+c.high,low:+c.low,close:+c.close,ts:+c.ts||0})).filter(c=>Number.isFinite(c.open)&&Number.isFinite(c.high)&&Number.isFinite(c.low)&&Number.isFinite(c.close));
+  // merge real forming candle so chart moves live
+  try{
+    const lr=await fetch((BACKEND+"/api/live")+"?pair="+encodeURIComponent(a)+"&t="+Date.now(),{cache:"no-store"});
+    if(lr.ok){const lj=await lr.json(); if(lj&&lj.ok&&lj.forming){
+      const f=lj.forming; const fc={open:+f.open,high:+f.high,low:+f.low,close:+f.close,ts:+f.ts||0,forming:true};
+      if(Number.isFinite(fc.open)&&Number.isFinite(fc.close)){
+        if(rows.length && rows[rows.length-1].ts===fc.ts){ rows[rows.length-1]=fc; }
+        else if(!rows.length || fc.ts>=rows[rows.length-1].ts){ rows = rows.concat([fc]).slice(-18); }
+      }
+    }}
+  }catch(_){ }
+  if(rows.length){data=rows.slice(-18);price=data[data.length-1].close;$("#src").textContent=data[data.length-1].forming?"Live real candles (forming)":"Live real candles"} else {$("#src").textContent="Waiting for live candles..."}}
   catch(e){if(!data.length)$("#src").textContent="Feed unavailable"}}
 function step(){if(FEED){poll();return}const m=Math.floor(Date.now()/60000);if(m>minute){minute=m;data.shift();data.push(next())}const d=data[17];d.close+=(Math.random()-.5)*.00015;d.high=Math.max(d.high,d.close);d.low=Math.min(d.low,d.close);price=d.close}
 let mark=null;

@@ -88,6 +88,37 @@ def make_handler(root: str, engine_provider=None):
                 except Exception as e:
                     body = json.dumps({"ok": False, "error": str(e)}).encode()
                 self._send(200, body, "application/json; charset=utf-8")
+            elif path == "/api/live":
+                pair = (qs.get("pair") or [""])[0].strip().replace("-", "_").replace("/", "_")
+                if pair.lower().endswith("_otcq"):
+                    pair = pair[:-1]
+                if pair and not pair.lower().endswith("_otc"):
+                    pair = pair + "_otc"
+                try:
+                    engine = engine_provider() if callable(engine_provider) else engine_provider
+                    if engine is None:
+                        body = json.dumps({"ok": False, "error": "engine_not_available"}).encode()
+                    else:
+                        want = pair.lower(); resolved = pair
+                        for k in list(getattr(engine.store, '_mem', {}).keys()) + list(getattr(engine, 'strategies', {}).keys()):
+                            if str(k).lower() == want:
+                                resolved = k; break
+                        forming = None
+                        feed = getattr(engine, 'feed', None)
+                        sig = getattr(feed, '_forming_sig', None)
+                        if isinstance(sig, dict):
+                            v = sig.get(resolved) or sig.get(resolved.lower()) or sig.get(resolved.upper())
+                            if v and len(v) >= 5:
+                                forming = {"ts": int(v[0]), "open": float(v[1]), "high": float(v[2]), "low": float(v[3]), "close": float(v[4])}
+                        last = None
+                        hist = engine.store.history(resolved)[-1:] if resolved else []
+                        if hist:
+                            c = hist[-1]
+                            last = {"ts": c.ts, "open": c.open, "high": c.high, "low": c.low, "close": c.close}
+                        body = json.dumps({"ok": True, "pair": resolved, "symbol": resolved[:-4].upper()+"-OTCq" if resolved.lower().endswith('_otc') else resolved, "forming": forming, "last_closed": last, "server_time": time.time()}, ensure_ascii=False).encode("utf-8")
+                except Exception as e:
+                    body = json.dumps({"ok": False, "error": str(e)}).encode()
+                self._send(200, body, "application/json; charset=utf-8")
             elif path == "/api/candles":
                 pair = (qs.get("pair") or [""])[0].strip().replace("-", "_").replace("/", "_")
                 if pair.lower().endswith("_otcq"):
