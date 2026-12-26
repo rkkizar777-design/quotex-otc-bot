@@ -935,16 +935,16 @@ class PrecisionSignalEngine:
                     self.time_memory.save()
                 except Exception:
                     pass
-                # attach last 16 candles for chart image (result candle always last)
+                # attach last 18 candles for chart image (result candle always last)
                 try:
                     hist = self.store.history(p["pair"]) or []
-                    rows = [c.row() for c in hist[-16:]]
+                    rows = [c.row() for c in hist[-18:]]
                     mem = list(self.store._mem.get(p["pair"]) or [])
                     if len(mem) >= len(rows):
-                        rows = [c.row() for c in mem[-16:]]
+                        rows = [c.row() for c in mem[-18:]]
                     if not rows or int(float(rows[-1].get("ts", 0))) != int(p["trade_end"]):
-                        rows = (rows + [candle.row()])[-16:]
-                    p["chart_candles"] = rows[-16:]
+                        rows = (rows + [candle.row()])[-18:]
+                    p["chart_candles"] = rows[-18:]
                 except Exception:
                     p["chart_candles"] = [candle.row()]
                 p["ctx"] = self.pending_ctx or {}
