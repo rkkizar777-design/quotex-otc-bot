@@ -1137,7 +1137,7 @@ class PrecisionSignalEngine:
         if not self._pair_allowed(pair):
             return {"ok": False, "error": "pair_not_allowed", "pair": pair}
         decision_ts, target_start = self.next_decision(now)
-        hb = self._halfblock(decision_ts)
+        hb = slot_of(decision_ts)[1]
         open_now = self.schedule.is_open(pair, decision_ts)
         hist = self.store.history(pair)
         has_candle = bool(hist) and hist[-1].ts == target_start - 60
