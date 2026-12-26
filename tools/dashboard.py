@@ -19,7 +19,7 @@ MAX_IMPORT_BYTES = 60 * 1024 * 1024
 _export_cache: dict = {}
 
 
-def make_handler(root: str):
+def make_handler(root: str, engine_provider=None):
     class Handler(http.server.BaseHTTPRequestHandler):
         def log_message(self, fmt, *args):
             pass
@@ -42,7 +42,10 @@ def make_handler(root: str):
             self._send(204, b"", "text/plain; charset=utf-8")
 
         def do_GET(self):
-            path = self.path.split("?")[0]
+            from urllib.parse import urlparse, parse_qs
+            parsed = urlparse(self.path)
+            path = parsed.path
+            qs = parse_qs(parsed.query)
             if path in ("/", "/index.html"):
                 p = os.path.join(root, "dashboard", "index.html")
                 with open(p, "rb") as f:
@@ -54,6 +57,77 @@ def make_handler(root: str):
                 else:
                     with open(p, "rb") as f:
                         body = f.read()
+                self._send(200, body, "application/json; charset=utf-8")
+            elif path == "/api/pairs":
+                try:
+                    engine = engine_provider() if callable(engine_provider) else engine_provider
+                    if engine is None:
+                        # fallback from config
+                        import glob
+                        pairs = []
+                        sched = os.path.join(root, "config", "schedule_utc_plus_1.json")
+                        if os.path.exists(sched):
+                            data = json.load(open(sched, "r", encoding="utf-8"))
+                            pairs = list((data.get("pairs") or {}).keys())
+                        body = json.dumps({"ok": True, "pairs": pairs}).encode()
+                    else:
+                        now = time.time()
+                        rows = []
+                        for pair in engine.store.pairs() or list(engine.strategies.keys()):
+                            if not engine._pair_allowed(pair):
+                                continue
+                            rows.append({
+                                "pair": pair,
+                                "symbol": pair[:-4].upper() + "-OTCq",
+                                "open": engine.schedule.is_open(pair, now),
+                            })
+                        if not rows:
+                            for pair in engine.strategies.keys():
+                                rows.append({"pair": pair, "symbol": pair[:-4].upper() + "-OTCq", "open": engine.schedule.is_open(pair, now)})
+                        body = json.dumps({"ok": True, "pairs": rows}, ensure_ascii=False).encode("utf-8")
+                except Exception as e:
+                    body = json.dumps({"ok": False, "error": str(e)}).encode()
+                self._send(200, body, "application/json; charset=utf-8")
+            elif path == "/api/candles":
+                pair = (qs.get("pair") or [""])[0].strip().lower().replace("-", "_").replace("/", "_")
+                if pair.endswith("_otcq"):
+                    pair = pair[:-1]
+                if pair and not pair.endswith("_otc"):
+                    pair = pair + "_otc"
+                try:
+                    limit = int((qs.get("limit") or ["120"])[0])
+                except Exception:
+                    limit = 120
+                limit = max(1, min(limit, 500))
+                try:
+                    engine = engine_provider() if callable(engine_provider) else engine_provider
+                    if engine is None:
+                        body = json.dumps({"ok": False, "error": "engine_not_available"}).encode()
+                    else:
+                        hist = engine.store.history(pair)[-limit:] if pair else []
+                        rows = [{"ts": c.ts, "open": c.open, "high": c.high, "low": c.low, "close": c.close} for c in hist]
+                        body = json.dumps({"ok": True, "pair": pair, "symbol": pair[:-4].upper()+"-OTCq" if pair.endswith('_otc') else pair, "candles": rows}, ensure_ascii=False).encode("utf-8")
+                except Exception as e:
+                    body = json.dumps({"ok": False, "error": str(e)}).encode()
+                self._send(200, body, "application/json; charset=utf-8")
+            elif path == "/api/analyze":
+                pair = (qs.get("pair") or [""])[0]
+                now_raw = (qs.get("now") or [""])[0]
+                now = None
+                if now_raw:
+                    try:
+                        now = float(now_raw)
+                    except Exception:
+                        now = None
+                try:
+                    engine = engine_provider() if callable(engine_provider) else engine_provider
+                    if engine is None:
+                        body = json.dumps({"ok": False, "error": "engine_not_available"}).encode()
+                    else:
+                        res = engine.analyze_pair(pair, now=now)
+                        body = json.dumps(res, ensure_ascii=False).encode("utf-8")
+                except Exception as e:
+                    body = json.dumps({"ok": False, "error": str(e)}).encode()
                 self._send(200, body, "application/json; charset=utf-8")
             elif path in ("/api/export_history", "/api/export-history"):
                 try:
@@ -163,10 +237,10 @@ def make_handler(root: str):
     return Handler
 
 
-def start_dashboard(root: str = ROOT, port: int = 8765):
+def start_dashboard(root: str = ROOT, port: int = 8765, engine_provider=None):
     class Server(http.server.ThreadingHTTPServer):
         allow_reuse_address = True
-    srv = Server(("0.0.0.0", port), make_handler(root))
+    srv = Server(("0.0.0.0", port), make_handler(root, engine_provider=engine_provider))
     th = threading.Thread(target=srv.serve_forever, daemon=True)
     th.start()
     return srv, th

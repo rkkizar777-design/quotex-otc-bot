@@ -137,7 +137,7 @@ def main():
     print(f"[boot] ready: {len(engine.strategies)} pairs, {engine.weights.updates} weight updates, "
           f"{engine.time_memory.data['coverage'].get('pair_time_slots', 0)} time slots learned", flush=True)
 
-    srv, _ = start_dashboard(DASH_ROOT, PORT)
+    srv, _ = start_dashboard(DASH_ROOT, PORT, engine_provider=lambda: engine_ref.get("obj"))
     print(f"[web] live dashboard: http://localhost:{PORT}", flush=True)
     feed_ref = {"stale": False, "obj": None}
 

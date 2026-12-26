@@ -1109,7 +1109,100 @@ class PrecisionSignalEngine:
                     pass
                 self._emit("result", pending_ref)
 
-    def scheduler(self, stop: threading.Event, feed=None) -> None:
+    def analyze_pair(self, pair: str, now: float | None = None) -> dict:
+        """Read-only analysis for app/manual use. No signal is stored/sent."""
+        if now is None:
+            now = time.time()
+        raw = str(pair or "").strip()
+        pair = raw.lower().replace("-", "_").replace("/", "_")
+        if pair.endswith("_otcq"):
+            pair = pair[:-1]
+        if not pair.endswith("_otc"):
+            pair = pair + "_otc"
+        if not self._pair_allowed(pair):
+            return {"ok": False, "error": "pair_not_allowed", "pair": pair}
+        decision_ts, target_start = self.next_decision(now)
+        hb = self._halfblock(decision_ts)
+        open_now = self.schedule.is_open(pair, decision_ts)
+        hist = self.store.history(pair)
+        has_candle = bool(hist) and hist[-1].ts == target_start - 60
+        if len(hist) < 5:
+            return {"ok": False, "error": "not_enough_candles", "pair": pair, "open": open_now, "decision_ts": decision_ts, "trade_start": target_start, "trade_end": target_start+60}
+        strat = self.strategy_for(pair, decision_ts)
+        arr = BarArrays(hist)
+        j = len(hist) - 1
+        d0 = strat.direction(arr, j)
+        pa = _price_action(hist)
+        t5 = self._trend_5m(hist)
+        pdir, pconf, pn = self.patterns.score(pair, hist, n=5)
+        out_dirs = []
+        for d in (1, -1):
+            direction = "UP" if d > 0 else "DOWN"
+            ml_up = 0.5
+            try:
+                ml_up = float(self.weights.predict(features_at(hist, j, d, strat.oos_expectancy)))
+            except Exception:
+                pass
+            ml = ml_up if d > 0 else (1.0 - ml_up)
+            rank = strat.score + 0.1 * self.time_memory.pair_edge(pair) + (ml-0.5)*0.25
+            reasons = 0
+            if d0 == d: rank += 0.08; reasons += 1
+            if t5 == d: rank += 0.03; reasons += 1
+            elif t5 == -d: rank -= 0.03; reasons -= 1
+            if pn >= 8 and pdir == d: rank += min(0.10, pconf); reasons += 1
+            elif pn >= 8 and pdir == -d: rank -= 0.10; reasons -= 1
+            if ml >= 0.55 and d > 0: reasons += 1
+            if ml <= 0.45 and d < 0: reasons += 1
+            pa_bias = int(pa.get('bias') or 0)
+            if pa_bias == d: reasons += 1
+            elif pa_bias == -d: reasons -= 1
+            agrees = 0
+            if t5 == d: agrees += 1
+            if pa_bias == d: agrees += 1
+            if pn >= 8 and pdir == d: agrees += 1
+            if d0 == d: agrees += 1
+            conflicts = 0
+            if t5 == -d: conflicts += 1
+            if pa_bias == -d: conflicts += 1
+            if pn >= 8 and pdir == -d: conflicts += 1
+            quality = reasons + agrees - conflicts
+            out_dirs.append({
+                "direction": direction,
+                "rank": round(rank, 6),
+                "quality": quality,
+                "reasons": reasons,
+                "agrees": agrees,
+                "conflicts": conflicts,
+                "ml": round(ml, 4),
+            })
+        out_dirs.sort(key=lambda x: (x["rank"], x["quality"]), reverse=True)
+        best = out_dirs[0]
+        return {
+            "ok": True,
+            "pair": pair,
+            "symbol": pair[:-4].upper() + "-OTCq",
+            "open": open_now,
+            "decision_ts": decision_ts,
+            "trade_start": target_start,
+            "trade_end": target_start + 60,
+            "entry_time_utc_plus_1": _utc_plus_1(target_start),
+            "strategy": strat.spec,
+            "strategy_direction": "UP" if d0 > 0 else ("DOWN" if d0 < 0 else "NONE"),
+            "recommended": best["direction"],
+            "quality": best["quality"],
+            "confidence_note": "forced_best_direction",
+            "has_current_candle": has_candle,
+            "price_action": {
+                "bias": {1:"BULL",-1:"BEAR",0:"NEUTRAL"}.get(int(pa.get('bias') or 0),"NEUTRAL"),
+                "structure": {1:"HH_HL",-1:"LL_LH",0:"RANGE"}.get(int(pa.get('structure') or 0),"RANGE"),
+                "reasons": list(pa.get('reasons') or [])[:6],
+            },
+            "trend_5m": {1:"UP",-1:"DOWN",0:"FLAT"}.get(t5,"FLAT"),
+            "pattern": {"direction": {1:"UP",-1:"DOWN",0:"NONE"}.get(pdir,"NONE"), "confidence": round(pconf,4), "samples": pn},
+            "directions": out_dirs,
+        }
+
+
         """Wakes precisely at each T-30 decision boundary, forever."""
         while not stop.is_set():
             d, t = self.next_decision(time.time())

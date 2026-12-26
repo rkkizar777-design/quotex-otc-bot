@@ -100,6 +100,25 @@ export default {
         return Response.json({ ok: false, error: String(e) }, { status: 502, headers: CORS });
       }
     }
+    if ((url.pathname === "/api/analyze" || url.pathname === "/api/candles" || url.pathname === "/api/pairs") && request.method === "GET") {
+      if (!env.BACKEND_URL) {
+        return Response.json({ ok: false, error: "BACKEND_URL not configured" }, { status: 503, headers: CORS });
+      }
+      try {
+        const src = env.BACKEND_URL.replace(/\/$/, "") + url.pathname + url.search;
+        const r = await fetch(src, {
+          headers: { "user-agent": "otc-bot-worker", "cache-control": "no-cache" },
+          cf: { cacheTtl: 0, cacheEverything: false },
+        });
+        const body = await r.text();
+        return new Response(body, {
+          status: r.status,
+          headers: { ...CORS, "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+        });
+      } catch (e) {
+        return Response.json({ ok: false, error: String(e) }, { status: 502, headers: CORS });
+      }
+    }
     if (url.pathname === "/api/import" && request.method === "POST") {
       if (!env.BACKEND_URL) {
         return Response.json({ ok: false, error: "BACKEND_URL not configured" }, { status: 503, headers: CORS });

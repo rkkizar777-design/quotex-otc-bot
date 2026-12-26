@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Candle Mind</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#090b11;--surface:#131722;--line:#222838;--text:#f5f7ff;--mute:#858da6;--gold:#7c8cff;--up:#20d9a1;--down:#ff5577}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:400 14px "Inter Tight",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+body.lock{overflow:hidden}
+.app{max-width:430px;margin:auto;padding:calc(20px + env(safe-area-inset-top)) 20px calc(110px + env(safe-area-inset-bottom))}
+h1,.serif{font-family:"Inter Tight",system-ui,sans-serif;font-weight:600}
+header{display:flex;align-items:center;gap:12px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+h1{font-size:25px;flex:1;letter-spacing:.02em}
+small{color:var(--mute);font-size:12px}
+.logo{width:30px;height:28px;color:var(--gold)}
+.logo g{animation:tick 2s ease-in-out infinite alternate;transform-origin:center;transform-box:fill-box}
+.logo g:nth-child(2){animation-delay:-.7s}.logo g:nth-child(3){animation-delay:-1.4s}
+@keyframes tick{from{transform:translateY(3px) scaleY(.65)}to{transform:translateY(-2px) scaleY(1.08)}}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.quote{display:flex;justify-content:space-between;align-items:flex-end;padding:20px 0 12px}
+#pick{font-size:26px;text-align:left}
+#pick:after{content:"";display:inline-block;width:8px;height:8px;margin:0 0 4px 10px;border:solid var(--gold);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+#price{font-size:18px;font-variant-numeric:tabular-nums;text-align:right}
+canvas{width:calc(100% + 20px);height:360px;display:block;margin-right:-20px}
+#panel{margin-top:16px;padding:22px 0;border-block:1px solid var(--line);text-align:center;min-height:150px;display:flex;flex-direction:column;justify-content:center;gap:10px}
+#panel .serif{font-size:22px}
+.draw{width:100%;height:54px;fill:none;stroke:var(--gold);stroke-width:1.5}
+.draw path{stroke-dasharray:100;animation:draw 1.8s ease-in-out infinite}
+@keyframes draw{from{stroke-dashoffset:100}55%{stroke-dashoffset:0}to{stroke-dashoffset:-100}}
+#dir{font-size:58px;line-height:1;color:var(--c);animation:reveal 1s cubic-bezier(.2,.8,.2,1)}
+@keyframes reveal{from{opacity:0;letter-spacing:.6em;filter:blur(8px)}}
+#meter{height:1px;background:var(--gold);width:0;margin:auto}
+#go{position:fixed;left:20px;right:20px;bottom:calc(20px + env(safe-area-inset-bottom));max-width:390px;margin:auto;padding:17px;border-radius:6px;background:var(--gold);color:#090b11;font-weight:500;font-size:16px;box-shadow:0 -10px 30px 10px var(--bg)}
+#go:disabled{opacity:.6}
+h2{font:600 20px "Inter Tight",system-ui,sans-serif;margin:26px 0 6px}
+.row{display:flex;justify-content:space-between;padding:13px 0;border-bottom:1px solid var(--line)}
+#shade{position:fixed;inset:0;background:rgba(0,0,0,.65);opacity:0;visibility:hidden;transition:.3s;z-index:2}
+#sheet{position:fixed;left:0;right:0;bottom:0;max-width:430px;margin:auto;height:72%;display:flex;flex-direction:column;background:var(--surface);border-radius:18px 18px 0 0;border-top:1px solid var(--gold);z-index:3;transform:translateY(100%);visibility:hidden;transition:.4s cubic-bezier(.2,.8,.2,1)}
+.open #shade{opacity:1;visibility:visible}.open #sheet{transform:none;visibility:visible}
+.top{display:flex;justify-content:space-between;padding:18px 20px 8px;font-size:22px}
+#find{margin:0 20px 8px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:12px;font:400 16px "Inter Tight",sans-serif}
+#pairs{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:0 20px env(safe-area-inset-bottom)}
+#pairs button{width:100%;text-align:left;padding:15px 0;border-bottom:1px solid var(--line)}
+#pairs button.on{color:var(--gold)}
+#pairs button.on:after{content:"✓";float:right}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+h1{font-size:21px;letter-spacing:-.02em}
+#pick{font-size:21px;background:var(--surface);border-radius:14px;padding:10px 14px}
+#price{font:700 22px "Inter Tight",sans-serif}
+#panel{border:0;background:var(--surface);border-radius:22px;padding:22px}
+#dir{font-weight:700;font-size:52px}
+#meter{height:4px;border-radius:4px}
+#go{border-radius:18px;font-weight:700;color:#090b11;background:linear-gradient(100deg,#7c8cff,#54d6ff)}
+#sheet{border-radius:28px 28px 0 0;border-top-color:var(--line)}
+#find{border-radius:14px}
+.row{background:var(--surface);border:0;border-radius:14px;padding:14px;margin-top:8px}
+header{border:0;padding-bottom:0}
+h1{font-size:17px}
+.logo{width:22px;height:21px}
+#pick{background:none;padding:0;font-size:22px}
+#panel{background:none;padding:12px 0;min-height:120px;border-top:1px solid var(--line);border-radius:0}
+#go{background:var(--text);box-shadow:0 -12px 24px 8px var(--bg)}
+h2{font-size:13px;font-weight:500;color:var(--mute)}
+.row{background:none;border-radius:0;padding:12px 0;margin:0;border-bottom:1px solid var(--line)}
+html,body{height:100%;overflow:hidden}
+.app{height:100dvh;display:flex;flex-direction:column;position:relative;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+#menu{font-size:22px;padding:4px 8px}
+#nav{display:none;position:absolute;top:calc(62px + env(safe-area-inset-top));right:20px;width:180px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:6px;z-index:1}
+#nav.show{display:block}
+#nav button{display:block;width:100%;text-align:left;padding:14px}
+#nav button.on{color:var(--gold)}
+.page{display:none;flex:1;min-height:0;flex-direction:column}
+.page.on{display:flex}
+.quote{padding:12px 0 8px}
+#signal canvas{flex:1;min-height:0;height:auto}
+#panel{margin-top:8px;padding:8px 0;min-height:0;height:128px;flex:none;gap:6px}
+#dir{font-size:38px}.draw{height:40px}
+#go{position:static;width:100%;flex:none;margin-top:8px;padding:15px;box-shadow:none}
+#history .row{padding:10px 0}
+#sheet{height:auto;max-height:94%}
+#pairs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;flex:none;overflow:visible;padding:0 14px calc(14px + env(safe-area-inset-bottom))}
+#pairs button{text-align:center;padding:8px 0;border:1px solid var(--line);border-radius:8px;font-size:13px}
+#pairs button[hidden]{display:none}
+#pairs button.on:after{content:none}
+#pairs button.on{border-color:var(--gold)}
+#find{padding:9px}
+.top{padding:12px 20px 6px;font-size:18px}
+#nav{display:block;position:fixed;top:0;bottom:0;right:0;width:72%;max-width:290px;border-radius:24px 0 0 24px;border-width:0 0 0 1px;padding:calc(28px + env(safe-area-inset-top)) 14px;transform:translateX(100%);visibility:hidden;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility .3s;z-index:2}
+#nav h2{margin:0 14px 18px;font-size:18px;color:var(--text)}
+#nav button{border-radius:12px;font-size:16px}
+#nav button.on{background:var(--bg)}
+#dim{position:fixed;inset:0;background:rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:opacity .3s;z-index:1}
+.drawer #nav{transform:none;visibility:visible}
+.drawer #dim{opacity:1;pointer-events:auto}
+body{touch-action:pan-y}
+:root{--bg:#0e0f11;--surface:#16181b;--line:#25282d;--text:#ececec;--mute:#7e838b;--gold:#ececec}
+#signal canvas{flex:none;height:34dvh;max-height:270px}
+header{padding:0}h1{font:600 15px "Inter Tight",sans-serif}
+.logo{width:18px;height:17px;color:var(--text)}.logo g{animation-duration:2.4s}
+#pick{font:500 17px "Inter Tight",sans-serif}
+#price{font:500 30px "Inter Tight",sans-serif;letter-spacing:-.03em}
+.quote{padding:22px 0 14px;align-items:flex-start}
+#panel{flex:1;height:auto;min-height:96px;border-top:1px solid var(--line)}
+#panel .serif{font:400 15px "Inter Tight",sans-serif;color:var(--mute)}
+#five{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+#five i{font-style:normal;font-size:20px;padding:10px 0;border-top:2px solid var(--line);color:transparent;animation:read .5s var(--d) forwards}
+@keyframes read{to{color:var(--k);border-color:var(--k)}}
+#dir{font:600 34px "Inter Tight",sans-serif;animation:none}
+#meter{height:2px;background:var(--c)}
+#go{background:var(--text);color:var(--bg);border-radius:8px;font:600 15px "Inter Tight",sans-serif;box-shadow:none}
+#nav,#sheet{border-radius:0}
+#nav button,#find,#pairs button{border-radius:6px}
+#nav button.on{background:var(--line)}
+h2{font-family:"Inter Tight",sans-serif}
+#signal canvas{transition:height .5s}.scan #signal canvas,#signal:has(#card) canvas{height:25dvh}
+.core{display:flex;justify-content:center;align-items:center;gap:8px;height:60px}
+.core b{width:10px;height:56px;background:var(--up);animation:core .8s ease-in-out infinite alternate}
+.core b:nth-child(2){background:var(--down);animation-delay:-.55s}.core b:nth-child(3){animation-delay:-.3s}
+@keyframes core{from{transform:scaleY(.2)}}
+.f{display:grid;grid-template-columns:100px 1fr 100px;gap:10px;align-items:center;text-align:left;font-size:12px;opacity:0;animation:in .4s forwards;animation-delay:calc(var(--i)*.25s)}
+.f span{color:var(--mute)}.f em{font-style:normal;text-align:right}
+.f u{height:3px;background:var(--line)}.f i{display:block;height:100%;width:var(--w);background:var(--k);transform-origin:left;animation:fill .8s both;animation-delay:calc(var(--i)*.25s + .15s)}
+@keyframes fill{from{transform:scaleX(0)}}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;font-size:11px;text-align:left;color:var(--mute)}
+.chips span{display:flex;justify-content:space-between}.chips b{color:var(--text);font-weight:500}
+#card{border:1px solid var(--line);border-radius:10px;padding:14px 16px;transition:border-color .4s;animation:in .4s}
+#card .head{display:flex;justify-content:space-between;align-items:center}
+#card #dir{font-size:22px;color:var(--c)}
+#left{font:500 56px "Inter Tight",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.04em;line-height:1.25}
+.done #left{animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.4);opacity:0}}
+.bar{height:3px;background:var(--line)}.done .bar{visibility:hidden}
+.nums{display:flex;justify-content:space-between;margin-top:10px;font-variant-numeric:tabular-nums}
+.nums span{display:flex;flex-direction:column;text-align:left}.nums span+span{text-align:right}
+.nums b{font-weight:500}
+</style>
+</head>
+<body>
+<main class="app">
+<header>
+<svg class="logo" viewBox="0 0 34 32" aria-hidden="true" fill="currentColor" stroke="currentColor"><g><path d="M5 4V28"/><rect x="2" y="10" width="6" height="12"/></g><g><path d="M17 2V26"/><rect x="14" y="7" width="6" height="13"/></g><g><path d="M29 6V30"/><rect x="26" y="11" width="6" height="14"/></g></svg>
+<h1>Candle Mind</h1><button id="menu" aria-label="Pages" aria-expanded="false">☰</button>
+</header>
+<div id="dim"></div>
+<nav id="nav"><h2>Candle Mind</h2><button data-p="signal" class="on">Signal</button><button data-p="history">History</button><button data-p="settings">Settings</button></nav>
+<section id="signal" class="page on">
+<div class="quote"><div><button id="pick" class="serif"></button><br><small id="src"></small></div><div><div id="price"></div><small id="close"></small></div></div>
+<canvas id="live"></canvas>
+<div id="panel" aria-live="polite"></div>
+<button id="go">Analyze</button>
+</section>
+<section id="history" class="page"><h2>Last signals</h2><div id="list"></div></section>
+<section id="settings" class="page"><h2>Settings</h2><label class="row">Vibration<input type="checkbox" id="vib" checked></label></section>
+</main>
+<div id="shade"></div>
+<div id="sheet" role="dialog" aria-label="Choose pair">
+<div class="top serif"><span>Choose pair</span><button id="x" aria-label="Close">✕</button></div>
+<input id="find" placeholder="Search" aria-label="Search pair" autocomplete="off">
+<div id="pairs"></div>
+</div>
+<script>
+// Real backend (same origin when hosted on Cloudflare worker).
+const BACKEND = location.hostname === "localhost" || location.hostname === "127.0.0.1"
+  ? "https://quotex-otc-bot-i8c1.onrender.com"
+  : "";
+const FEED = BACKEND + "/api/candles";
+const ENGINE = BACKEND + "/api/analyze";
+const $=s=>document.querySelector(s),panel=$("#panel"),go=$("#go"),cv=$("#live");
+let data=[],pair="EURUSD-OTCQ",price=1.085,timers=[],clock,minute=Math.floor(Date.now()/60000);
+function next(){const o=price;price+=(Math.random()-.5)*.0009;return{open:o,close:price,high:Math.max(o,price)+Math.random()*.0003,low:Math.min(o,price)-Math.random()*.0003}}
+function reset(){data=FEED?[]:Array.from({length:18},next);$("#src").textContent=FEED?"Connecting live candles...":"Preview, not market data";if(FEED)poll()}
+async function poll(){const a=pair;try{const r=await fetch(FEED+"?pair="+encodeURIComponent(a)+"&limit=18&t="+Date.now(),{cache:"no-store"});if(!r.ok)throw 0;const j=await r.json();if(a!==pair)return;const rows=(Array.isArray(j)?j:(j.candles||[])).map(c=>({open:+c.open,high:+c.high,low:+c.low,close:+c.close,ts:+c.ts||0})).filter(c=>Number.isFinite(c.open)&&Number.isFinite(c.high)&&Number.isFinite(c.low)&&Number.isFinite(c.close));
+  if(rows.length){data=rows.slice(-18);price=data[data.length-1].close;$("#src").textContent="Live real candles"} else {$("#src").textContent="Waiting for live candles..."}}
+  catch(e){if(!data.length)$("#src").textContent="Feed unavailable"}}
+function step(){if(FEED){poll();return}const m=Math.floor(Date.now()/60000);if(m>minute){minute=m;data.shift();data.push(next())}const d=data[17];d.close+=(Math.random()-.5)*.00015;d.high=Math.max(d.high,d.close);d.low=Math.min(d.low,d.close);price=d.close}
+let mark=null;
+function chart(){const W=cv.clientWidth,H=cv.clientHeight,r=devicePixelRatio||1,x=cv.getContext("2d");if(!W||!H)return;if(cv.width!==Math.round(W*r)||cv.height!==Math.round(H*r)){cv.width=Math.round(W*r);cv.height=H*r}
+x.setTransform(r,0,0,r,0,0);x.clearRect(0,0,W,H);if(!data.length){$("#price").textContent="";return}
+const hi=Math.max(...data.map(d=>d.high)),lo=Math.min(...data.map(d=>d.low)),R=58,Y=v=>12+(hi-v)/(hi-lo||1)*(H-44),gap=(W-R)/(data.length+1),dp=hi>20?3:5;
+x.font="10px Inter Tight,sans-serif";x.lineWidth=1;
+for(let i=0;i<3;i++){const v=hi-(hi-lo)*i/2,y=Y(v);x.fillStyle="#1a1f2e";x.fillRect(0,y,W-R,1);x.fillStyle="#858da6";x.fillText(v.toFixed(dp),W-R+8,y+3)}
+data.forEach((d,i)=>{const px=i*gap+gap/2,c=d.close>=d.open?"#20d9a1":"#ff5577",w=gap*.58,top=Y(Math.max(d.open,d.close)),h=Math.max(2,Y(Math.min(d.open,d.close))-top);
+x.fillStyle=x.strokeStyle=c;x.lineCap="round";x.lineWidth=1.5;x.beginPath();x.moveTo(px,Y(d.high));x.lineTo(px,Y(d.low));x.stroke();
+x.beginPath();x.rect(px-w/2,top,w,h);x.fill();x.shadowBlur=0;
+if((data.length-1-i)%5==0){x.fillStyle="#858da6";x.textAlign="center";x.fillText(new Date(Date.now()-(data.length-1-i)*60000).toTimeString().slice(0,5),Math.max(14,px),H-6);x.textAlign="left"}});
+if(mark){const i=data.length-1+mark.min-Math.floor(Date.now()/60000);if(i>=0){const col=mark.up?"#20d9a1":"#ff5577",a=i*gap+1.5,b=a+gap-3,t=22,u=H-22,n=5;
+x.fillStyle=col;x.globalAlpha=.07;x.fillRect(a,t,b-a,u-t);x.globalAlpha=1;x.strokeStyle=col;x.lineWidth=1.25;x.beginPath();
+[[a,t,1,1],[b,t,-1,1],[a,u,1,-1],[b,u,-1,-1]].forEach(([px,py,dx,dy])=>{x.moveTo(px+dx*n,py);x.lineTo(px,py);x.lineTo(px,py+dy*n)});x.stroke();
+x.textAlign="center";x.fillText(mark.at,Math.min(W-R-14,Math.max(14,(a+b)/2)),13);x.textAlign="left"}}
+const last=data[data.length-1].close,y=Y(last);x.lineWidth=1;x.strokeStyle="#7c8cff";x.setLineDash([3,3]);x.beginPath();x.moveTo(0,y);x.lineTo(W-R,y);x.stroke();x.setLineDash([]);
+x.fillStyle="#7c8cff";x.fillRect(W-R+3,y-9,R-5,18);x.fillStyle="#090b11";x.fillText(last.toFixed(dp),W-R+8,y+4);
+$("#price").textContent=last.toFixed(dp);$("#close").textContent="Candle closes in "+(60-new Date().getSeconds())+"s"}
+function idle(){mark=null;document.querySelectorAll("#list .res").forEach(e=>{if(e.textContent==="Pending")e.textContent="Not checked"});document.body.classList.remove("scan");timers.forEach(clearTimeout);clearInterval(clock);timers=[];go.disabled=false;go.textContent="Analyze";panel.innerHTML='<div class="serif">Ready when you are</div>'}
+// Real engine from backend (/api/analyze).
+const clamp=v=>Math.max(-1,Math.min(1,v||0)),avg=a=>a.reduce((t,v)=>t+v,0)/a.length;
+const esc=v=>String(v).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
+function rules(k){const n=k.length,rg=avg(k.map(d=>d.high-d.low))||1e-9,c=k[n-1].close,mx=(n-1)/2,my=avg(k.map(d=>d.close));
+const slope=k.reduce((t,d,i)=>t+(i-mx)*(d.close-my),0)/k.reduce((t,d,i)=>t+(i-mx)**2,0),last=k.slice(-5);
+const trend=clamp(slope/rg*3),mom=clamp((c-k[n-5].close)/rg/2),wick=clamp(avg(last.map(d=>(Math.min(d.open,d.close)-d.low-(d.high-Math.max(d.open,d.close)))/(d.high-d.low||1)))*2);
+const hi=Math.max(...k.map(d=>d.high)),lo=Math.min(...k.map(d=>d.low)),pos=(c-lo)/(hi-lo||1),lvl=pos>.8?-(pos-.8)*5:pos<.2?(.2-pos)*5:0,vol=avg(last.map(d=>d.high-d.low))/rg;
+const total=(trend+mom+wick+lvl)/4;
+return{direction:total>=0?"up":"down",weak:Math.abs(total)<=.12,factors:[
+{name:"Trend",value:trend>.2?"Rising":trend<-.2?"Falling":"Flat",score:trend},
+{name:"Momentum",value:mom>.2?"Buyers":mom<-.2?"Sellers":"Balanced",score:mom},
+{name:"Wick rejection",value:wick>.2?"Lows rejected":wick<-.2?"Highs rejected":"None clear",score:wick},
+{name:"Key levels",value:pos>.8?"Near resistance":pos<.2?"Near support":"Mid range",score:lvl},
+{name:"Volatility",value:vol>1.2?"Expanding":vol<.8?"Quiet":"Normal",score:clamp(vol/2)}]}}
+function mapAnalyze(j){
+  const dir = (j.recommended||"").toUpperCase()==="UP" ? "up" : (j.recommended||"").toUpperCase()==="DOWN" ? "down" : "none";
+  const pa = j.price_action||{};
+  const pdir = (j.pattern&&j.pattern.direction)||"NONE";
+  const t5 = j.trend_5m || "FLAT";
+  const q = Number(j.quality||0);
+  const reasons = (pa.reasons||[]).join(", ") || "none";
+  const up = dir==="up";
+  const factors = [
+    {name:"Trend (5m)", value:t5, score:t5==="UP"?0.7:t5==="DOWN"?-0.7:0},
+    {name:"Price action", value:(pa.bias||"NEUTRAL")+(reasons!=="none"?": "+reasons:""), score:(pa.bias==="BULL"?0.8:pa.bias==="BEAR"?-0.8:0)},
+    {name:"Pattern memory", value:pdir+((j.pattern&&j.pattern.samples)?` (${j.pattern.samples})`:""), score:pdir==="UP"?0.7:pdir==="DOWN"?-0.7:0},
+    {name:"Strategy", value:j.strategy||"-", score:up?0.5:-0.5},
+    {name:"Quality", value:String(q), score:clamp(q/5)},
+  ];
+  return {direction:dir, weak:q < 1, factors, meta:j};
+}
+async function ask(k){
+  if(!ENGINE) return rules(k);
+  const r=await fetch(ENGINE+"?pair="+encodeURIComponent(pair)+"&t="+Date.now(),{cache:"no-store"});
+  if(!r.ok) throw 0;
+  const j=await r.json();
+  if(!j.ok) throw new Error(j.error||"analyze failed");
+  return mapAnalyze(j);
+}
+let job=0;
+go.onclick=async()=>{idle();const id=++job,asked=pair;
+if(data.length<5){panel.innerHTML="<small>Not enough live candle data yet</small>";return}
+go.disabled=true;
+go.textContent="Analyzing";document.body.classList.add("scan");
+panel.innerHTML='<div class="core"><b></b><b></b><b></b></div><small>Analyzing real candles...</small>';
+let out;try{out=await ask(data.slice(-18))}catch(e){if(id===job&&asked===pair){idle();panel.innerHTML=`<small>Engine unavailable, try again</small><br><small>${esc((e&&e.message)||"")}</small>`}return}
+if(id!==job||asked!==pair||!go.disabled)return;
+const wait=(fn,ms)=>timers.push(setTimeout(fn,ms));
+wait(()=>{panel.innerHTML=out.factors.map((f,i)=>`<div class="f" style="--i:${i}"><span>${esc(f.name)}</span><u><i style="--w:${Math.max(6,Math.abs(clamp(f.score))*100)}%;--k:${f.name==="Volatility"?"var(--mute)":f.score>.05?"var(--up)":f.score<-.05?"var(--down)":"var(--mute)"}"></i></u><em>${esc(f.value)}</em></div>`).join("")},700);
+wait(()=>result(out),2200)};
+function result(out){document.body.classList.remove("scan");go.textContent="Waiting for result";
+if(out.direction!=="up"&&out.direction!=="down"){const r=rules(data.slice(-17));out={...out,direction:r.direction,weak:true}}
+const meta=out.meta||{};
+const d=out.direction,up=d==="up",c=up?"var(--up)":d==="down"?"var(--down)":"var(--mute)",label=up?"↑ Up":"↓ Down",asked=pair;
+const start=meta.trade_start?Number(meta.trade_start)*1000:(Math.ceil(Date.now()/60000)*60000);
+const endT=meta.trade_end?Number(meta.trade_end)*1000:(start+60000);
+let entry=null,exit=null;
+const at=meta.entry_time_utc_plus_1?meta.entry_time_utc_plus_1.slice(11,16):new Date(start).toTimeString().slice(0,5);
+mark={min:start/60000,up,at};
+panel.style.setProperty("--c",c);
+panel.innerHTML=`<div id="card"><div class="head"><b id="dir">${label}</b><small>${esc(meta.symbol||pair)}${out.weak?", weak signal":""}${meta.strategy?`<br>${esc(meta.strategy)}`:""}</small></div><small id="phase"></small><div id="left"></div><div class="bar"><div id="meter"></div></div><div class="nums"><span><small>Entry at ${at} (UTC+1)</small><b id="entry">—</b></span><span><small id="nl">Now</small><b id="now"></b></span></div></div>`;
+const fmt=v=>Number(v).toFixed(Number(v)>20?3:5),clockText=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+const run=()=>{const t=Date.now(),waiting=t<start,s=Math.max(0,Math.ceil(((waiting?start:endT)-t)/1000)),last=data[data.length-1];
+$("#phase").textContent=waiting?"Entry at "+at+" UTC+1, starts in":s?"Candle running":"Checking result";
+$("#left").textContent=clockText(s);$("#meter").style.width=s/60*100+"%";
+if(last){if(!waiting&&s&&t>start+1000){const rc=data.find(x=>Number(x.ts)*1000===start);entry=rc?rc.open:(entry??last.open);$("#entry").textContent=fmt(entry)}
+const rc=data.find(x=>Number(x.ts)*1000===start);const nowv=(rc&&!waiting)?rc.close:last.close;$("#now").textContent=fmt(nowv);$("#now").style.color=entry===null||nowv===entry?"var(--text)":(nowv>entry)===up?"var(--up)":"var(--down)";}
+if(t>=endT+3000){clearInterval(clock);finish();}};
+$("#list").insertAdjacentHTML("afterbegin",`<div class="row"><span>${esc(meta.symbol||pair)}<br><small>Entry ${at} UTC+1</small></span><span style="color:${c}">${label} <small class="res">Pending</small></span></div>`);
+const cell=$("#list .res");
+async function finish(){try{await poll();}catch(_){}
+const rc=data.find(x=>Number(x.ts)*1000===start)||data[data.length-1];let res="Not checked";
+if(rc&&asked===pair){entry=rc.open;exit=rc.close;$("#entry").textContent=fmt(entry);$("#now").textContent=fmt(exit);$("#now").style.color="var(--text)";res=exit===entry?"Tie":(exit>entry)===up?"Win":"Loss"}
+cell.textContent=res;const k=res==="Win"?"var(--up)":res==="Loss"?"var(--down)":"var(--mute)";$("#left").textContent=res;$("#left").style.color=k;$("#card").style.borderColor=k;$("#card").className="done";$("#phase").textContent="Result (real candle)";$("#nl").textContent="Exit";if(res==="Not checked")$("#now").textContent="—";go.disabled=false;go.textContent="Analyze again"}
+run();clock=setInterval(run,250);
+while($("#list").children.length>8)$("#list").lastChild.remove();
+if($("#vib").checked&&navigator.vibrate)navigator.vibrate(80)}
+const sheet=v=>document.body.classList.toggle("open",v)&&0;
+const show=v=>{sheet(v);document.body.classList.toggle("lock",v)};
+$("#pick").onclick=()=>show(true);$("#x").onclick=$("#shade").onclick=()=>show(false);
+"AUDCAD AUDCHF AUDJPY AUDNZD AUDUSD BRLUSD CADCHF CADJPY CHFJPY EURAUD EURCAD EURCHF EURGBP EURJPY EURNZD EURUSD GBPAUD GBPCAD GBPCHF GBPJPY GBPNZD NZDCAD NZDCHF NZDJPY NZDUSD USDARS USDBDT USDBRL USDCAD USDCHF USDCOP USDDZD USDEGP USDIDR USDINR USDJPY USDMXN USDNGN USDPHP USDPKR USDZAR".split(" ").forEach(n=>{const b=document.createElement("button"),id=n+"-OTCQ";b.textContent=n;if(id===pair)b.className="on";
+b.onclick=()=>{pair=id;$("#pick").textContent=id;document.querySelectorAll("#pairs button").forEach(e=>e.classList.toggle("on",e===b));show(false);idle();reset()};$("#pairs").append(b)});
+$("#find").oninput=e=>{const q=e.target.value.toUpperCase().replace(/[^A-Z]/g,"");document.querySelectorAll("#pairs button").forEach(b=>b.hidden=!b.textContent.includes(q))};
+$("#pick").textContent=pair;idle();reset();setInterval(step,FEED?1000:250);
+const nav=$("#nav"),dim=$("#dim");let opened=false,drag=null;
+const menu=v=>{opened=v;nav.style.transform=dim.style.opacity=nav.style.transition="";document.body.classList.toggle("drawer",v);$("#menu").setAttribute("aria-expanded",v)};
+$("#menu").onclick=()=>menu(true);dim.onclick=()=>menu(false);
+addEventListener("touchstart",e=>{const t=e.touches[0];drag=document.body.classList.contains("open")?null:{x:t.clientX,y:t.clientY,time:Date.now(),on:false}},{passive:true});
+addEventListener("touchmove",e=>{if(!drag)return;const t=e.touches[0],dx=t.clientX-drag.x,dy=t.clientY-drag.y;
+if(!drag.on){if(Math.abs(dx)<10&&Math.abs(dy)<10)return;if(Math.abs(dy)>Math.abs(dx)){drag=null;return}drag.on=true}
+const w=nav.offsetWidth,pos=Math.max(0,Math.min(w,(opened?0:w)+dx));drag.dx=dx;drag.pos=pos;
+nav.style.transition="none";nav.style.visibility="";nav.style.transform=`translateX(${pos}px)`;document.body.classList.add("drawer");dim.style.opacity=1-pos/w},{passive:true});
+const release=()=>{if(drag&&drag.on){const fast=Date.now()-drag.time<250&&Math.abs(drag.dx)>30;menu(fast?drag.dx<0:drag.pos<nav.offsetWidth/2)}drag=null};
+addEventListener("touchend",release);addEventListener("touchcancel",release);
+document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll("#nav button").forEach(e=>e.classList.toggle("on",e===b));document.querySelectorAll(".page").forEach(e=>e.classList.toggle("on",e.id===b.dataset.p));menu(false)});
+(function loop(){chart();requestAnimationFrame(loop)})();
+</script>
+</body>
+</html>
