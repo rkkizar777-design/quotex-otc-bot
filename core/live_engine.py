@@ -38,6 +38,93 @@ MIN_SIGNAL_GAP = 180  # 3 minutes minimum; forced window up to 4 minutes
 REBUILD_EVERY = 300  # 5 minutes (continuous adaptive refresh)
 
 
+def _price_action(hist: List[Candle]) -> dict:
+    """Simple real price-action context from recent closed candles."""
+    out = {"bias": 0, "score": 0.0, "reasons": [], "support": None, "resistance": None,
+           "sweep_up": False, "sweep_down": False, "break_up": False, "break_down": False,
+           "retest_up": False, "retest_down": False, "reject_up": False, "reject_down": False,
+           "strong_up": False, "strong_down": False, "structure": 0}
+    if len(hist) < 20:
+        return out
+    bars = hist[-40:]
+    closes = [b.close for b in bars]
+    highs = [b.high for b in bars]
+    lows = [b.low for b in bars]
+    opens = [b.open for b in bars]
+    last = bars[-1]
+    prev = bars[-2]
+    rng = max(last.high - last.low, 1e-9)
+    body = abs(last.close - last.open)
+    upper = last.high - max(last.open, last.close)
+    lower = min(last.open, last.close) - last.low
+
+    # market structure (simple HH/HL vs LH/LL over pivots)
+    swing_highs=[]; swing_lows=[]
+    for i in range(2, len(bars)-2):
+        if highs[i] > max(highs[i-2:i]) and highs[i] > max(highs[i+1:i+3]):
+            swing_highs.append(highs[i])
+        if lows[i] < min(lows[i-2:i]) and lows[i] < min(lows[i+1:i+3]):
+            swing_lows.append(lows[i])
+    structure = 0
+    if len(swing_highs) >= 2 and len(swing_lows) >= 2:
+        if swing_highs[-1] > swing_highs[-2] and swing_lows[-1] > swing_lows[-2]: structure = 1
+        elif swing_highs[-1] < swing_highs[-2] and swing_lows[-1] < swing_lows[-2]: structure = -1
+    out["structure"] = structure
+
+    # support/resistance from recent pivots / range
+    recent = bars[-20:-1]
+    res = max(b.high for b in recent)
+    sup = min(b.low for b in recent)
+    out["resistance"] = res; out["support"] = sup
+    near_res = abs(last.close - res) <= rng * 0.35
+    near_sup = abs(last.close - sup) <= rng * 0.35
+
+    # rejection wick
+    if lower >= body * 1.2 and lower >= upper * 1.3 and last.close >= last.open:
+        out["reject_up"] = True
+    if upper >= body * 1.2 and upper >= lower * 1.3 and last.close <= last.open:
+        out["reject_down"] = True
+
+    # strong candle + follow through
+    avg_body = sum(abs(b.close-b.open) for b in bars[-6:-1]) / 5
+    if body >= avg_body * 1.2 and last.close > last.open:
+        out["strong_up"] = True
+    if body >= avg_body * 1.2 and last.close < last.open:
+        out["strong_down"] = True
+    if out["strong_up"] and prev.close > prev.open: out["score"] += 0.03; out["reasons"].append("follow_up")
+    if out["strong_down"] and prev.close < prev.open: out["score"] += 0.03; out["reasons"].append("follow_down")
+
+    # liquidity sweep / trap
+    prev_high = max(b.high for b in bars[-8:-1])
+    prev_low = min(b.low for b in bars[-8:-1])
+    if last.high > prev_high and last.close < prev_high and last.close < last.open:
+        out["sweep_up"] = True; out["score"] += 0.04; out["reasons"].append("sweep_up")
+    if last.low < prev_low and last.close > prev_low and last.close > last.open:
+        out["sweep_down"] = True; out["score"] += 0.04; out["reasons"].append("sweep_down")
+
+    # break / retest (simple)
+    # break up: previous candle closed above resistance area
+    res2 = max(b.high for b in bars[-25:-6]) if len(bars) >= 25 else res
+    sup2 = min(b.low for b in bars[-25:-6]) if len(bars) >= 25 else sup
+    broke_up = any(b.close > res2 for b in bars[-4:-1])
+    broke_down = any(b.close < sup2 for b in bars[-4:-1])
+    if broke_up and near_res and last.low <= res2 * 1.0001 and last.close > res2:
+        out["break_up"] = True; out["retest_up"] = True; out["score"] += 0.04; out["reasons"].append("retest_up")
+    if broke_down and near_sup and last.high >= sup2 * 0.9999 and last.close < sup2:
+        out["break_down"] = True; out["retest_down"] = True; out["score"] += 0.04; out["reasons"].append("retest_down")
+
+    # rejection near key levels
+    if out["reject_up"] and near_sup:
+        out["score"] += 0.04; out["reasons"].append("reject_support")
+    if out["reject_down"] and near_res:
+        out["score"] += 0.04; out["reasons"].append("reject_resistance")
+
+    # structure bias
+    if structure == 1: out["bias"] = 1
+    elif structure == -1: out["bias"] = -1
+    return out
+
+    
 class PrecisionSignalEngine:
     def __init__(self, root: str, on_event: Optional[Callable[[dict], None]] = None):
         self.root = root
@@ -520,6 +607,7 @@ class PrecisionSignalEngine:
             # 5m context (not blind to 1m noise)
             t5 = self._trend_5m(hist)
             pdir, pconf, pn = self.patterns.score(pair, hist, n=5)
+            pa = _price_action(hist)
 
             # Multi-reason score (7 reasons). More agreement = higher confidence.
             reasons = 0
@@ -560,6 +648,32 @@ class PrecisionSignalEngine:
                 rank += 0.02; reasons += 1
             if avg_rng > 0 and 0.6 <= (rng / avg_rng) <= 1.8:
                 rank += 0.01
+            # Price action (real candle behavior)
+            pa_bias = int(pa.get('bias') or 0)
+            if pa_bias == d:
+                rank += 0.03; reasons += 1
+            elif pa_bias == -d:
+                rank -= 0.03; reasons -= 1
+            if d == 1 and pa.get('reject_up') and pa.get('reasons'):
+                rank += 0.04; reasons += 1
+            if d == -1 and pa.get('reject_down') and pa.get('reasons'):
+                rank += 0.04; reasons += 1
+            if d == 1 and pa.get('sweep_down'):
+                rank += 0.05; reasons += 1
+            if d == -1 and pa.get('sweep_up'):
+                rank += 0.05; reasons += 1
+            if d == 1 and pa.get('retest_up'):
+                rank += 0.04; reasons += 1
+            if d == -1 and pa.get('retest_down'):
+                rank += 0.04; reasons += 1
+            if d == 1 and pa.get('strong_up') and pa_bias != -1:
+                rank += 0.02
+            if d == -1 and pa.get('strong_down') and pa_bias != 1:
+                rank += 0.02
+            if d == 1 and pa.get('reject_down'):
+                rank -= 0.03
+            if d == -1 and pa.get('reject_up'):
+                rank -= 0.03
             # per-pair historical behavior (deep profile)
             prof = (self.pair_profiles or {}).get(pair) or {}
             cont = (prof.get('continuation') or {})
@@ -621,7 +735,8 @@ class PrecisionSignalEngine:
             is_reversal = any(k in spec for k in ("_rev", "engulf", "hammer", "streak", "bb_10_1.5_rev", "bb_10_2.0_rev", "bb_20_1.5_rev", "bb_20_2.0_rev"))
             ctx_map[pair] = {"t5": t5, "pdir": pdir, "pn": pn, "ml": round(ml, 4), "ml_up": round(ml_up, 4),
                              "reasons": reasons, "reversal": is_reversal, "proof": reasons,
-                             "fallback": False, "loss_key": loss_key}
+                             "fallback": False, "loss_key": loss_key,
+                             "pa_bias": int(pa.get('bias') or 0), "pa": list(pa.get('reasons') or [])[:4], "pa_structure": int(pa.get('structure') or 0)}
             # dynamic strictness from recent real performance
             recent10 = [r for r in self.rows[-10:] if r.get("result") in ("WIN","LOSS")]
             recent_wr = (sum(1 for r in recent10 if r.get("result")=="WIN")/len(recent10)) if recent10 else 0.5
@@ -672,6 +787,7 @@ class PrecisionSignalEngine:
                 loss_key = f"{pair}|{direction}|{strat.spec}|{hb}"
                 pdir, pconf, pn = self.patterns.score(pair, hist, n=5)
                 t5 = self._trend_5m(hist)
+                pa = _price_action(hist)
                 ml_up = 0.5
                 try:
                     ml_up = float(self.weights.predict(features_at(hist, len(hist) - 1, d, strat.oos_expectancy)))
@@ -686,6 +802,15 @@ class PrecisionSignalEngine:
                 if pn >= 8 and pdir == -d: rank -= 0.08; reasons -= 1
                 if ml >= 0.55: reasons += 1
                 if ml <= 0.45: reasons -= 1
+                pa_bias = int(pa.get('bias') or 0)
+                if pa_bias == d: rank += 0.03; reasons += 1
+                elif pa_bias == -d: rank -= 0.03; reasons -= 1
+                if d == 1 and pa.get('sweep_down'): rank += 0.05; reasons += 1
+                if d == -1 and pa.get('sweep_up'): rank += 0.05; reasons += 1
+                if d == 1 and pa.get('retest_up'): rank += 0.04; reasons += 1
+                if d == -1 and pa.get('retest_down'): rank += 0.04; reasons += 1
+                if d == 1 and pa.get('reject_up'): rank += 0.02
+                if d == -1 and pa.get('reject_down'): rank += 0.02
                 lesson = (self.time_memory.data.get("loss_lessons", {}) or {}).get(loss_key)
                 if isinstance(lesson, dict):
                     lw = int(lesson.get("losses", 0)); ww = int(lesson.get("wins", 0))
@@ -701,7 +826,8 @@ class PrecisionSignalEngine:
                 final = rank + reasons * 0.01 + streak_adj
                 ctx_map[pair] = {"t5": t5, "pdir": pdir, "pn": pn, "ml": round(ml, 4), "ml_up": round(ml_up, 4),
                                  "reasons": reasons, "reversal": False, "proof": reasons,
-                                 "fallback": True, "loss_key": loss_key, "streak_adj": round(streak_adj,4)}
+                                 "fallback": True, "loss_key": loss_key, "streak_adj": round(streak_adj,4),
+                                 "pa_bias": int(pa.get('bias') or 0), "pa": list(pa.get('reasons') or [])[:4], "pa_structure": int(pa.get('structure') or 0)}
                 # quality fallback only: needs real agreement, not noise (no 5m hard rule)
                 strong = (reasons >= 4 and ml >= 0.52 and final > 0.08)
                 medium = (reasons >= 5 and ml >= 0.50 and final > 0.06)
@@ -725,6 +851,7 @@ class PrecisionSignalEngine:
                     loss_key = f"{pair}|{direction}|{strat.spec}|{hb}"
                     pdir, pconf, pn = self.patterns.score(pair, hist, n=5)
                     t5 = self._trend_5m(hist)
+                    pa = _price_action(hist)
                     ml_up = 0.5
                     try:
                         ml_up = float(self.weights.predict(features_at(hist, len(hist) - 1, d, strat.oos_expectancy)))
@@ -739,6 +866,15 @@ class PrecisionSignalEngine:
                     elif pn >= 8 and pdir == -d: rank -= 0.10; reasons -= 1
                     if ml >= 0.55: reasons += 1
                     if ml <= 0.45: reasons -= 1
+                    pa_bias = int(pa.get('bias') or 0)
+                    if pa_bias == d: rank += 0.03; reasons += 1
+                    elif pa_bias == -d: rank -= 0.03; reasons -= 1
+                    if d == 1 and pa.get('sweep_down'): rank += 0.05; reasons += 1
+                    if d == -1 and pa.get('sweep_up'): rank += 0.05; reasons += 1
+                    if d == 1 and pa.get('retest_up'): rank += 0.04; reasons += 1
+                    if d == -1 and pa.get('retest_down'): rank += 0.04; reasons += 1
+                    if d == 1 and pa.get('reject_up'): rank += 0.02
+                    if d == -1 and pa.get('reject_down'): rank += 0.02
                     lesson = (self.time_memory.data.get("loss_lessons", {}) or {}).get(loss_key)
                     if isinstance(lesson, dict):
                         lw=int(lesson.get('losses',0)); ww=int(lesson.get('wins',0))
@@ -752,7 +888,8 @@ class PrecisionSignalEngine:
                         rank -= 0.12
                     streak_adj = self._streak_safe_adjust(pair, direction, strat.spec, hb)
                     rank = rank + streak_adj
-                    ctx_map[pair] = {"t5": t5, "pdir": pdir, "pn": pn, "ml": round(ml,4), "ml_up": round(ml_up,4), "reasons": reasons, "reversal": False, "proof": reasons, "fallback": True, "forced": True, "loss_key": loss_key, "streak_adj": round(streak_adj,4)}
+                    ctx_map[pair] = {"t5": t5, "pdir": pdir, "pn": pn, "ml": round(ml,4), "ml_up": round(ml_up,4), "reasons": reasons, "reversal": False, "proof": reasons, "fallback": True, "forced": True, "loss_key": loss_key, "streak_adj": round(streak_adj,4),
+                                     "pa_bias": int(pa.get('bias') or 0), "pa": list(pa.get('reasons') or [])[:4], "pa_structure": int(pa.get('structure') or 0)}
                     forced.append((rank, pair, direction, strat, d))
                 if forced:
                     forced.sort(key=lambda x: x[0], reverse=True)
@@ -770,6 +907,18 @@ class PrecisionSignalEngine:
         top = [(p,dr,round(sc,4)) for sc,p,dr,_,_ in candidates[:3]]
         self._log_engine('rank', top=top, total=len(candidates))
         self._log_engine('select', pair=pair, dir=direction, strat=strat.spec, final=round(score,4), candidates=len(candidates))
+        _ctx = ctx_map.get(pair, {})
+        if not _ctx.get("pa"):
+            try:
+                _h = self.store.history(pair)
+                _pa = _price_action(_h)
+                _ctx["pa_bias"] = int(_pa.get('bias') or 0)
+                _ctx["pa"] = list(_pa.get('reasons') or [])[:4]
+                _ctx["pa_structure"] = int(_pa.get('structure') or 0)
+            except Exception:
+                pass
+        pa_txt = ",".join(_ctx.get("pa") or []) or "none"
+        pa_bias = {1:"BULL", -1:"BEAR", 0:"NEUTRAL"}.get(int(_ctx.get("pa_bias") or 0), "NEUTRAL")
         signal = {
             "decision_ts": decision_ts,
             "trade_start": target_start,
@@ -780,6 +929,8 @@ class PrecisionSignalEngine:
             "score": round(score, 4),
             "oos_win_rate": round(strat.oos_win_rate, 4),
             "open": "", "close": "", "result": "PENDING",
+            "pa": pa_txt,
+            "pa_bias": pa_bias,
         }
         if recheck:
             old = self.pending or {}
@@ -935,14 +1086,23 @@ class PrecisionSignalEngine:
                     self.time_memory.save()
                 except Exception:
                     pass
-                # attach last 18 candles for chart image (result candle always last)
+                # attach last 18 real candles for chart image (result candle always last)
                 try:
                     hist = self.store.history(p["pair"]) or []
-                    rows = [c.row() for c in hist[-18:]]
                     mem = list(self.store._mem.get(p["pair"]) or [])
-                    if len(mem) >= len(rows):
-                        rows = [c.row() for c in mem[-18:]]
-                    if not rows or int(float(rows[-1].get("ts", 0))) != int(p["trade_end"]):
+                    by_ts = {}
+                    for c in hist:
+                        by_ts[int(c.ts)] = c
+                    for c in mem:
+                        by_ts[int(c.ts)] = c
+                    # ensure official result candle is present
+                    by_ts[int(candle.ts)] = candle
+                    ordered = [by_ts[k] for k in sorted(by_ts.keys())]
+                    # take 18 ending at official result candle
+                    end_ts = int(p["trade_end"])
+                    upto = [c for c in ordered if int(c.ts) <= end_ts]
+                    rows = [c.row() for c in upto[-18:]]
+                    if not rows or int(float(rows[-1].get("ts", 0))) != end_ts:
                         rows = (rows + [candle.row()])[-18:]
                     p["chart_candles"] = rows[-18:]
                 except Exception:

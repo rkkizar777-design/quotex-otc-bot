@@ -22,7 +22,11 @@ def _font(size: int, bold: bool = False):
 def render_result_chart(pair: str, candles: Sequence[Candle], result: str,
                         tz_offset_hours: float = 1.0, direction: str = "",
                         trade_start: int = 0) -> bytes:
-    xs = [c for c in list(candles)[-18:] if c and float(getattr(c, "high", 0) or 0) > 0 and float(getattr(c, "low", 0) or 0) > 0]
+    raw = [c for c in list(candles or []) if c and float(getattr(c, "high", 0) or 0) > 0 and float(getattr(c, "low", 0) or 0) > 0]
+    by_ts = {}
+    for c in raw:
+        by_ts[int(getattr(c, "ts", 0) or 0)] = c
+    xs = [by_ts[k] for k in sorted(by_ts.keys())][-18:]
     W, H = 1280, 720
     bg = (22, 27, 38)        # midnight slate
     panel = (28, 34, 48)

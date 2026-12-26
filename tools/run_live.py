@@ -274,7 +274,7 @@ def main():
             if telegram_notify.is_configured():
                 if not announced:
                     announced = True
-                    telegram_notify.send("✅ OTC signal bot connected. Every signal and its real 1m result will arrive here in order.", silent=True)
+                    telegram_notify.send("🤖 <b>CandleMind Bot</b> connected. Every signal and its real 1m result will arrive here in order.", silent=True)
                 stop.wait(300)
             else:
                 cid = telegram_notify.discover_chat()

@@ -216,7 +216,8 @@ def _clock(epoch: int | str) -> str:
 def _header(ev: dict) -> list[str]:
     direction = "🔼 CALL " if ev.get("direction") == "UP" else "🔽 PUT "
     return [
-        "🧠✨ CandleMind",
+        "🤖  <b>CandleMind Bot</b>",
+        "",
         f"💳 {_symbol(ev.get('pair', ''))}",
         "🔥 M1",
         f"⌛️ {_clock(ev.get('trade_start', ''))}",
@@ -228,6 +229,9 @@ def format_signal(ev: dict, stats: dict | None = None) -> str:
     """Exact requested order: pair / M1 / entry time / direction."""
     lines = _header(ev)
     lines.append(f"🧠 Strategy: {ev.get('strategy', '')}")
+    pa = ev.get('pa') or 'none'
+    pa_bias = ev.get('pa_bias') or 'NEUTRAL'
+    lines.append(f"📉 Price Action: {pa_bias} | {pa}")
     if stats:
         total = int(stats.get("wins", 0)) + int(stats.get("losses", 0))
         wr = float(stats.get("win_rate", 0)) * 100
@@ -321,10 +325,13 @@ def format_signal_update(ev: dict) -> str:
     pair = (ev.get("pair") or "").replace("_otc", "-OTCq")
     direction = "CALL  \U0001F53C" if ev.get("direction") == "UP" else "PUT  \U0001F53D"
     old = ev.get("rechecked_from") or "previous signal"
+    pa = ev.get('pa') or 'none'
+    pa_bias = ev.get('pa_bias') or 'NEUTRAL'
     return (f"\U0001F501 <b>T-10s CHECK: SIGNAL CHANGED</b> \u26A0\uFE0F\n"
             f"\u274C Old: {old}\n"
             f"\u2705 New: \U0001F4B3 <b>{pair}</b> | {direction}\n"
             f"\U0001F9E0 {ev.get('strategy','')}\n"
+            f"\U0001F4C9 Price Action: {pa_bias} | {pa}\n"
             f"\u23F3 Use this NEW confirmed signal.")
 
 
