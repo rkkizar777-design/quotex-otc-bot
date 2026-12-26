@@ -1200,7 +1200,7 @@ class PrecisionSignalEngine:
             "decision_ts": decision_ts,
             "trade_start": target_start,
             "trade_end": target_start + 60,
-            "entry_time_utc_plus_1": _utc_plus_1(target_start),
+            "entry_time_utc_plus_1": time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(target_start + 3600)),
             "strategy": strat.spec,
             "strategy_direction": "UP" if d0 > 0 else ("DOWN" if d0 < 0 else "NONE"),
             "recommended": best["direction"],
